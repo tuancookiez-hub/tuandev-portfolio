@@ -497,6 +497,8 @@
 
   // ───────────────────────── game state ─────────────────────────
   const SAVE_KEY = 'kebun-save-v5';
+  const COARSE = matchMedia('(pointer: coarse)').matches;          // a touch screen: phone or tablet
+  const HOW_MARK = COARSE ? 'Tap “Mark out a new field”, then drag a finger across your land — the lighter green inside the white line.' : 'Drag with the left mouse button across your land — the lighter green inside the white line.';
   // Every crew member (you included) gets better at what they practise. Skill = hours of practice.
   const SKILLS = { land: 'Clearing', soil: 'Soil work', plant: 'Planting', care: 'Crop care', pick: 'Harvesting' };
   const SKILL_OF = { clear: 'land', remove: 'land', till: 'soil', lime: 'soil', plant: 'plant', water: 'care', fert: 'care', tend: 'care', spray: 'care', harvest: 'pick' };
@@ -1023,7 +1025,7 @@
   const JOURNEY = [
     { name: 'Learn your land', real: 'A new farmer does not start by buying things. They get the soil tested, talk to the district agriculture office, and try one small plot of a fast crop to learn on.',
       tasks: [
-        ['Mark out a small field', () => S.fields.length > 0, 'Drag with the left mouse button across your land — the lighter green inside the white line. 4×4 squares is plenty.'],
+        ['Mark out a small field', () => S.fields.length > 0, HOW_MARK + ' 4×4 squares is plenty.'],
         ['Test the soil', () => S.stats.tests > 0, 'Click your field, then press “Test the soil”. It tells you the pH.'],
         ['Plant your first crop', () => S.stats.planted > 0, 'Click the field, “Choose a crop to plant”, and pick a fast one such as kangkung. You and the crew clear, till and plant it.'],
         ['Sell your first harvest', () => S.stats.sales > 0, 'Do each step as it falls due in the field panel and keep it watered. When it is ready, “Harvest and sell” picks it and the buyer pays on the spot. Speed time up with 2 or 3.']],
@@ -1102,6 +1104,7 @@
     if (S.over) return;
     if (a !== 'remove') confirmRemove = false;
     if (a === 'decide' && S.choose) { showModal(choiceHTML()); return; }
+    if (a === 'markmode') { setMark(true); return; }
     if (a === 'choose') {
       const [k, v] = String(arg).split(':');
       if (S.choose === k && CHOICES[k].opts[v]) { S.pick[k] = v; S.choose = null; log(`Decided: ${CHOICES[k].opts[v][0]}. ${CHOICES[k].opts[v][2]}`, 'gain'); beep([440, 550, 660]); checkGoals(); refresh(); }
@@ -1385,10 +1388,11 @@
   }
   function homeActions() {
     const items = agendaItems();
-    if (!S.fields.length) return '<div class="note good"><b>Mark out your first field</b>Drag with the left mouse button across your land — the lighter green inside the white line. Start small: 4×4 squares is plenty for one person.</div>';
+    const markBtn = COARSE ? btn('markmode', 'Mark out a new field <small>then drag a finger across your land</small>', null, S.fields.length ? '' : 'go') : '';
+    if (!S.fields.length) return `<div class="note good"><b>Mark out your first field</b>${HOW_MARK} Start small: 4×4 squares is plenty for one person.</div>` + markBtn;
     let h = '<div class="lab">Needs attention</div>';
     h += items.length ? items.map(([f, dot, text]) => btn('go', `<span class="agenda"><em><i class="dot ${dot}"></i> ${fname(f)}</em><span>${text}</span></span>`, f.id)).join('') : '<div class="sub">All fields are in hand.</div>';
-    return h + '<div class="lab">Fields</div><div class="chips">' + S.fields.map(f => btn('go', `${fname(f)}${f.crop ? ' · ' + C[f.crop].name : ''}`, f.id, 'chip')).join('') + '</div>';
+    return h + markBtn + '<div class="lab">Fields</div><div class="chips">' + S.fields.map(f => btn('go', `${fname(f)}${f.crop ? ' · ' + C[f.crop].name : ''}`, f.id, 'chip')).join('') + '</div>';
   }
   // farm office window: machines, crew, bank, accounts, goals
   let farmTab = 'path';
@@ -1460,6 +1464,7 @@
     if (!J) return '<div class="lab">Journey complete</div><h4>Tauke kebun</h4><div class="hint">The farm is yours to run as you like.</div>';
     const open = J.tasks.findIndex((t, i) => !taskDone(S.stage, i));
     let h = `<div class="lab">Stage ${S.stage + 1} of ${JOURNEY.length}</div><h4>${J.name}</h4>`;
+    if (open >= 0) h += `<div class="qnext">Next: ${J.tasks[open][0]}</div>`;
     if (S.choose) h += `<button class="go" data-act="decide">Decide: ${CHOICES[S.choose].title}</button>`;
     h += J.tasks.map((t, i) => `<div class="q${taskDone(S.stage, i) ? ' done' : i === open ? ' cur' : ''}"><i></i><span>${t[0]}</span></div>`).join('');
     if (open >= 0) h += `<div class="hint">${J.tasks[open][2]}</div>`;
@@ -1474,9 +1479,10 @@
     $('sound').textContent = 'Sound: ' + (S.muted ? 'off' : TRACKS[ambNow()][0]);
     const top = $('top').offsetHeight + 10 + 'px';
     const qs = S.stage + '|' + S.choose + '|' + Object.keys(S.goals).length;
-    if (qs !== questSig) { questSig = qs; $('quest').innerHTML = questHTML(); }
+    if (qs !== questSig) { questSig = qs; $('questBody').innerHTML = questHTML(); }
     $('quest').style.top = top; $('panel').style.top = top;
     $('market').style.top = $('quest').offsetTop + $('quest').offsetHeight + 8 + 'px';
+    $('log').style.top = innerWidth <= 700 ? $('quest').offsetTop + $('quest').offsetHeight + 5 + 'px' : '';
     const grown = [...new Set(S.fields.map(f => f.crop).filter(Boolean))];
     $('mktToggle').innerHTML = `<span>Prices</span><span class="sub">${allPrices ? 'show mine' : 'show all'}</span>`;
     $('mktRows').innerHTML = (allPrices ? Object.keys(C) : grown).map(id => {
@@ -1551,6 +1557,7 @@
     return `<div class="wintop"><h2>How to play</h2><button data-m="close">Close</button></div>
       <p><kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>4</kbd> speed · <kbd>B</kbd> farm office · <kbd>Esc</kbd> back to the to-do list · hover any small button for what it does.</p>
       <p>Your land starts overgrown. <b>Drag with the left mouse button</b> across land inside the white boundary to mark out a field, then click the field and choose a crop. You and your workers walk out and do the work square by square: clear the grass, lime and till the soil, plant, water, feed, treat pests and harvest. <b>Right-drag</b> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moves the view, the wheel zooms.</p>
+      <p><b>On a phone or tablet:</b> drag with one finger to move the view, pinch to zoom, tap a field to select it. To mark a field, tap “Mark out a new field” in the To do panel, then drag across your land. The panels fold away with the small arrow buttons.</p>
       <p>Everyone works from 7 am to 6 pm; nights pass quickly. Free hands take the most urgent job on the farm (harvest first, clearing last). Use <b>Assign</b> on a field to keep someone working there only. <b>Standing orders</b> make the crew water, harvest, treat pests or follow the crop calendar without being asked.</p>
       <p>By hand the work is slow: about an hour to clear one square with a parang and two to till it with a cangkul, and a 0.1 ha field is 16 squares. Buy machines in the <b>farm office</b> to speed up — a brush cutter, a pump, a power tiller and one day a tractor. Each machine serves one person at a time. Land left idle grows over again.</p>
       <p><b>Grow it the real way.</b> Choosing a crop opens its grower's guide: the soil pH it wants, bed and spacing, what fertiliser to give and when, the pests to look for and how to tell it is ripe — with every amount worked out for the size of your field. Malaysian soils are acid, so <b>test the soil</b> and spread <b>lime</b> two weeks before planting if the pH is too low. After planting, each step in the crop calendar falls due on its real day; skip one and the crop's <b>care</b> score, and so its yield, drops. Open the <b>field notebook</b> on any planted field to read the guide again.</p>
@@ -1591,7 +1598,7 @@
   $('autoPause').onchange = e => { S.autoPause = e.target.checked; };
   $('office').onclick = () => { sel = null; confirmRemove = false; refresh(); };
   $('shop').onclick = () => openFarm();
-  $('quest').onclick = e => { const b = e.target.closest('button'); if (b) act(b.dataset.act); };
+  $('questBody').onclick = e => { const b = e.target.closest('button'); if (b) act(b.dataset.act); };
   $('mktToggle').onclick = () => { allPrices = !allPrices; refresh(); };
   $('helpBtn').onclick = () => showModal(helpHTML());
   $('sound').onclick = () => {          // cycles: each background track in turn, then off
@@ -1609,16 +1616,42 @@
     return { x: Math.floor(tmp2.x + GW / 2), y: Math.floor(tmp2.z + GH / 2) };
   }
   const inGrid = c => c && c.x >= 0 && c.x < GW && c.y >= 0 && c.y < GH;
-  let drag = null, dragRect = null;
+  // Mouse: left-drag marks a field, right-drag moves the view, wheel zooms.
+  // Touch: one finger moves the view, two fingers pinch to zoom, a tap selects; marking a field is a mode you switch on.
+  let drag = null, dragRect = null, markMode = false, pinch = null;
+  const touches = new Map();
+  function setMark(on) {
+    markMode = on; document.body.classList.toggle('marking', on);
+    if (on) { sel = null; $('panel').classList.add('min'); toast('<b>Mark a field</b><small>Drag a finger across your own land — the lighter green inside the white line.</small>'); refresh(); }
+  }
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
-    drag = { x: e.clientX, y: e.clientY, moved: false, orbit: e.button !== 0, a: e.button === 0 ? cellAt(e) : null };
-    canvas.setPointerCapture(e.pointerId);
+    const touch = e.pointerType === 'touch';
+    if (touch) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        const [a, b] = [...touches.values()];
+        pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), size: view.size, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+        drag = null; dragRect = null; return;
+      }
+    }
+    const moving = touch ? !markMode : e.button !== 0;
+    drag = { x: e.clientX, y: e.clientY, moved: false, orbit: moving, touch, a: moving ? null : cellAt(e) };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
   });
   canvas.addEventListener('pointermove', e => {
+    if (touches.has(e.pointerId)) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && touches.size === 2) {
+        const [a, b] = [...touches.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        view.size = clamp(pinch.size * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), 6, 30);
+        const u = 2 * view.size / innerHeight; pan(-(mx - pinch.mx) * u, -(my - pinch.my) * u);
+        pinch.mx = mx; pinch.my = my; return;
+      }
+    }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    if (!drag.moved && Math.hypot(dx, dy) < (drag.touch ? 9 : 5)) return;
     drag.moved = true;
     if (drag.orbit) { drag.x = e.clientX; drag.y = e.clientY; const u = 2 * view.size / innerHeight; pan(-dx * u, -dy * u); return; }
     const b = cellAt(e);
@@ -1627,19 +1660,29 @@
     dragRect = { t: 'rect', x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(ax - bx) + 1, h: Math.abs(ay - by) + 1 };
     sel = null; refresh();
   });
-  canvas.addEventListener('pointerup', e => {
+  function release(e) {
+    touches.delete(e.pointerId);
+    if (pinch) { if (touches.size < 2) pinch = null; drag = null; return; }
     const d = drag; drag = null;
-    if (!d || d.orbit || !started) return;
+    if (!d || !started || e.type === 'pointercancel') { dragRect = null; return; }
+    if (d.orbit && (d.moved || !d.touch)) return;            // the view was moved; a still touch is a tap
     confirmRemove = false;
     if (d.moved) { sel = dragRect; dragRect = null; }
     else {
       const c = cellAt(e), i = inGrid(c) ? c.y * GW + c.x : -1;
       sel = i < 0 ? null : fieldAt[i] ? { t: 'field', id: fieldAt[i].id } : !S.land.own[parcelOf(i)] ? { t: 'parcel', p: parcelOf(i) } : null;
     }
+    if (markMode) setMark(false);
+    if (sel) $('panel').classList.remove('min');
     beep([500], 0.04, 0.02);
     refresh();
-  });
+  }
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('wheel', e => { view.size = clamp(view.size * (e.deltaY > 0 ? 1.12 : 0.89), 6, 30); placeCam(); }, { passive: true });
+  $('sheetToggle').onclick = () => $('panel').classList.toggle('min');
+  $('questToggle').onclick = () => $('quest').classList.toggle('min');
+  if (COARSE) { document.body.classList.add('touch'); if (innerWidth < 700) $('quest').classList.add('min'); }
 
   // ───────────────────────── main loop ─────────────────────────
   let last = performance.now(), uiAt = 0;
