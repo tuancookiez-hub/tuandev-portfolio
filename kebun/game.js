@@ -13,7 +13,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // ───────────────────────── renderer: low-res target + dither pass ─────────────────────────
-  const LOW_H = 270;
+  const LOW_H = 480;
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
   renderer.setPixelRatio(1);
@@ -24,7 +24,7 @@
   scene.fog = new THREE.Fog(scene.background.getHex(), 400, 900);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
   const ISO_AZ = Math.PI / 4, ISO_EL = 0.6155;                 // 45° round, 35.26° down: true isometric
-  const view = { x: 0, z: -11, size: 17, aspect: 1 };           // what the camera looks at, and half the screen height in squares
+  const view = { x: 0, z: -13, size: 12, aspect: 1 };           // what the camera looks at, and half the screen height in squares
   function placeCam() {
     view.x = Math.max(-34, Math.min(34, view.x)); view.z = Math.max(-26, Math.min(22, view.z));
     cam.position.set(view.x + Math.sin(ISO_AZ) * Math.cos(ISO_EL) * 200, Math.sin(ISO_EL) * 200, view.z + Math.cos(ISO_AZ) * Math.cos(ISO_EL) * 200);
@@ -96,21 +96,6 @@
   };
   T.grass.repeat.set(100, 100);
   T.dirt = tex(g => { speckle(g, '#e8e0d4', ['#d4cabc', '#f4eee4', '#c8bcae'], 300); g.fillStyle = '#b8ac9c'; for (let y = 4; y < 64; y += 8) g.fillRect(0, y, 64, 2); });
-
-  // 64-pixel textures for the farmer, painted in code. Big simple shapes only: at the size the
-  // character is drawn, fine lines turn into noise.
-  const checks = (base, dark) => tex(g => {
-    g.fillStyle = base; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = dark; for (let k = 0; k < 64; k += 16) { g.fillRect(k, 0, 6, 64); g.fillRect(0, k + 4, 64, 6); }
-  });
-  T.sarong = checks('#c25a4e', '#8a3230');
-  T.sash = checks('#4a7fd0', '#2c539a');
-  T.weave = tex(g => {                                  // straw hat: pale at the tip, three darker rings toward the brim
-    g.fillStyle = '#f2cf72'; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = '#e0b04c'; g.fillRect(0, 0, 64, 6); g.fillRect(0, 22, 64, 5); g.fillRect(0, 40, 64, 5);
-    g.fillStyle = '#c8922e'; g.fillRect(0, 0, 64, 2);
-  });
-  T.sleeve = tex(g => { g.fillStyle = '#f6e8c8'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#f2c79c'; g.fillRect(0, 40, 64, 24); });
 
   const matCache = new Map();
   function ps1(m) {
@@ -408,42 +393,105 @@
   }
 
   // people: the farmer and hired workers
-  function person(shirt, hat) {
-    const g = new THREE.Group(), u = g.userData; scene.add(g);
-    u.legL = mk(g, G.box, 0x2a3a5a, [0.2, 0.55, 0.2], [-0.13, 0.28, 0]);
-    u.legR = mk(g, G.box, 0x2a3a5a, [0.2, 0.55, 0.2], [0.13, 0.28, 0]);
-    mk(g, G.box, shirt, [0.55, 0.6, 0.32], [0, 0.85, 0]);
-    u.armL = mk(g, G.box, 0xb8845a, [0.14, 0.5, 0.14], [-0.36, 0.85, 0]);
-    u.armR = mk(g, G.box, 0xb8845a, [0.14, 0.5, 0.14], [0.36, 0.85, 0]);
-    mk(g, G.ico, 0xb8845a, [0.19, 0.2, 0.19], [0, 1.33, 0]);
-    mk(g, G.cone12, hat, [0.5, 0.26, 0.5], [0, 1.58, 0]);
-    g.position.set(HOME.x + rand(1, 3), 0, HOME.z + rand(3, 4.5));
-    u.goal = g.position.clone(); u.walk = 0; u.wait = rand(0, 3);
-    return g;
-  }
-  // You: the farmer from the game's icon — big head, woven conical hat, cream shirt, blue plaid cloth
-  // over one shoulder and a red plaid sarong. About 340 triangles, flat shaded, textures painted above.
-  function farmer() {
-    const g = new THREE.Group(), u = g.userData, SKIN = 0xf6cfa4, HAIR = 0x5a3a26; scene.add(g);
-    u.legL = mk(g, G.box, SKIN, [0.15, 0.36, 0.15], [-0.11, 0.18, 0]);
-    u.legR = mk(g, G.box, SKIN, [0.15, 0.36, 0.15], [0.11, 0.18, 0]);
-    mk(g, G.cyl, 0xffffff, [0.3, 0.44, 0.24], [0, 0.5, 0], null, T.sarong);
-    mk(g, G.box, 0xf6e8c8, [0.48, 0.36, 0.28], [0, 0.86, 0]);
-    mk(g, G.box, 0xffffff, [0.2, 0.56, 0.31], [-0.1, 0.87, 0], [0, 0, 0.55], T.sash);
-    u.armL = mk(g, G.box, 0xffffff, [0.13, 0.4, 0.13], [-0.33, 0.85, 0], null, T.sleeve);
-    u.armR = mk(g, G.box, 0xffffff, [0.13, 0.4, 0.13], [0.33, 0.85, 0], null, T.sleeve);
-    // big chibi head: hair wraps the back and top, the face stays clear
-    // the face carries its own soft glow, so the chin facets do not go grey-green from the ground light
-    mk(g, G.ico, SKIN, [0.42, 0.38, 0.39], [0, 1.38, 0]).material = ps1(new THREE.MeshLambertMaterial({ color: 0xe8b98a, emissive: 0x7a5a40, flatShading: true }));
-    mk(g, G.ico, HAIR, [0.445, 0.36, 0.42], [0, 1.47, -0.1]);
-    mk(g, G.box, HAIR, [0.56, 0.1, 0.12], [0, 1.66, 0.26], [0.35, 0, 0]);                       // fringe
-    for (const sx of [-0.15, 0.15]) {
-      mk(g, G.box, 0x33241c, [0.085, 0.14, 0.03], [sx, 1.4, 0.375]);                             // eyes
-      mk(g, G.box, 0xf4a08e, [0.1, 0.055, 0.03], [sx * 1.65, 1.27, 0.35]);                       // cheeks
+  // People are built the way a low-poly explainer character is: jointed limbs, a low-segment sphere
+  // for the head, and every surface a 64-pixel texture painted in code — the face, hair, collar,
+  // shoulder cloth and checks are all paint, not extra geometry. About 290 triangles each.
+  const px = (g, c, pts) => { g.fillStyle = c; for (const [x, y] of pts) g.fillRect(x, y, 1, 1); };
+  const dots = (g, cols, n, x0, y0, w, h) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(x0 + Math.floor(rand(0, w)), y0 + Math.floor(rand(0, h)), 1, 1); } };
+  const shade = (hex, k) => '#' + [1, 3, 5].map(i => clamp(Math.round(parseInt(hex.substr(i, 2), 16) * k), 0, 255).toString(16).padStart(2, '0')).join('');
+  const cloth = hex => tex(g => { g.fillStyle = hex; g.fillRect(0, 0, 64, 64); dots(g, [shade(hex, 0.9), shade(hex, 1.08), shade(hex, 0.95)], 420, 0, 0, 64, 64); });
+  const checkCloth = (g, base, dark, line) => {
+    g.fillStyle = base; g.fillRect(0, 0, 64, 64); dots(g, [shade(base, 0.92), shade(base, 1.07)], 300, 0, 0, 64, 64);
+    g.fillStyle = dark; for (let k = 0; k < 64; k += 16) { g.fillRect(k, 0, 7, 64); g.fillRect(0, k + 3, 64, 7); }
+    g.fillStyle = line; for (let k = 11; k < 64; k += 16) { g.fillRect(k, 0, 2, 64); g.fillRect(0, k + 3, 64, 2); }
+  };
+  const SKINS = ['#f3c79b', '#e2ad7e', '#c98f62', '#f0bf94'], HAIRS = ['#5a3a26', '#1f1a18', '#2c211c', '#3a2a22'];
+  // head: the face is painted where the sphere faces forward (canvas column 16), hair everywhere else
+  const headTex = (skin, hair, cute) => tex(g => {
+    g.fillStyle = skin; g.fillRect(0, 0, 64, 64); dots(g, [shade(skin, 0.95), shade(skin, 1.05)], 260, 0, 0, 64, 64);
+    const hairAt = (x, y, w, h) => { g.fillStyle = hair; g.fillRect(x, y, w, h); dots(g, [shade(hair, 0.8), shade(hair, 1.25), shade(hair, 1.1)], w * h / 5, x, y, w, h); };
+    hairAt(0, 0, 64, 21); hairAt(28, 0, 36, 46); hairAt(0, 0, 5, 46);
+    for (let x = 5; x < 28; x++) { g.fillStyle = hair; g.fillRect(x, 21, 1, x % 5 < 2 ? 4 : x % 5 < 4 ? 2 : 1); }      // ragged fringe
+    for (const x of [10, 20]) {
+      g.fillStyle = '#2a1c16'; g.fillRect(x, 29, 4, cute ? 6 : 5);
+      px(g, '#ffffff', [[x, 30], [x + 1, 30]]);
     }
-    mk(g, G.box, 0xb8443e, [0.1, 0.06, 0.03], [0, 1.25, 0.385]);                                 // smile
-    mk(g, G.cone12, 0xffffff, [0.66, 0.3, 0.66], [0, 1.9, -0.06], [-0.16, 0, 0], T.weave);
-    g.scale.setScalar(1.1);
+    g.fillStyle = '#f09a8a'; g.fillRect(6, 36, 4, 2); g.fillRect(24, 36, 4, 2);
+    g.fillStyle = '#b8443e'; g.fillRect(14, 37, 6, 1); g.fillRect(15, 38, 4, cute ? 2 : 1);
+  });
+  // your shirt: cream, a collar, and the blue checked cloth painted over one shoulder
+  const sashShirt = back => tex(g => {
+    g.fillStyle = '#f6e8c8'; g.fillRect(0, 0, 64, 64); dots(g, ['#ecdcb8', '#fbf1d8'], 380, 0, 0, 64, 64);
+    for (let y = 0; y < 64; y++) {
+      const x = back ? 64 - 26 - y * 0.62 : y * 0.62;
+      g.fillStyle = y % 16 < 7 ? '#2c539a' : '#4a7fd0'; g.fillRect(x, y, 26, 1);
+      g.fillStyle = '#e8eef8'; if (y % 16 === 11 || y % 16 === 12) g.fillRect(x, y, 26, 1);
+      g.fillStyle = '#2c539a'; g.fillRect(x + 6, y, 2, 1); g.fillRect(x + 18, y, 2, 1);
+    }
+    if (!back) { g.fillStyle = '#f3c79b'; for (let y = 0; y < 9; y++) g.fillRect(26 + y * 0.7, y, 12 - y * 1.4, 1); g.fillStyle = '#e2cfa6'; g.fillRect(31, 12, 2, 52); }
+  });
+  const shirtFront = hex => tex(g => {
+    g.fillStyle = hex; g.fillRect(0, 0, 64, 64); dots(g, [shade(hex, 0.9), shade(hex, 1.08)], 380, 0, 0, 64, 64);
+    g.fillStyle = '#f3c79b'; for (let y = 0; y < 8; y++) g.fillRect(27 + y * 0.6, y, 10 - y * 1.2, 1);
+    g.fillStyle = shade(hex, 0.78); g.fillRect(31, 10, 2, 54); g.fillRect(0, 58, 64, 6);
+  });
+  const hatTex = hex => tex(g => {                       // woven straw: rings toward the brim, strands running to the tip
+    g.fillStyle = hex; g.fillRect(0, 0, 64, 64); dots(g, [shade(hex, 0.88), shade(hex, 1.08), shade(hex, 0.95)], 500, 0, 0, 64, 64);
+    g.fillStyle = shade(hex, 0.8); for (let y = 6; y < 64; y += 13) g.fillRect(0, y, 64, 2);
+    g.fillStyle = shade(hex, 0.9); for (let x = 3; x < 64; x += 8) g.fillRect(x, 0, 1, 64);
+    g.fillStyle = shade(hex, 0.7); g.fillRect(0, 0, 64, 3);
+  });
+  const texCache = {};
+  const once = (key, make) => texCache[key] || (texCache[key] = make());
+  const HEAD_GEO = new THREE.SphereGeometry(0.4, 8, 6), SARONG_GEO = new THREE.CylinderGeometry(0.235, 0.3, 0.44, 8, 1), HAT_GEO = new THREE.ConeGeometry(0.56, 0.3, 10);
+  function part(parent, geo, mats, s, pos, rot) {
+    const m = new THREE.Mesh(geo, mats);
+    if (s) m.scale.set(s[0], s[1], s[2]); m.position.set(pos[0], pos[1], pos[2]); if (r3(rot)) m.rotation.set(rot[0], rot[1], rot[2]);
+    m.castShadow = true; parent.add(m); return m;
+  }
+  const r3 = r => Array.isArray(r);
+  // o.me: the farmer from the game's icon. Otherwise a hired hand in a coloured shirt and shorts.
+  function person(o) {
+    const g = new THREE.Group(), u = g.userData; scene.add(g);
+    const skinHex = o.me ? SKINS[0] : SKINS[o.n % SKINS.length], skin = lam(0xffffff, once('skin' + skinHex, () => cloth(skinHex)));
+    const sandal = lam(0xffffff, once('sandal', () => cloth('#6a4428')));
+    const leg = side => {
+      const hip = new THREE.Group(); hip.position.set(0.12 * side, 0.5, 0); g.add(hip);
+      part(hip, G.box, skin, [0.16, 0.34, 0.16], [0, -0.2, 0]);
+      part(hip, G.box, sandal, [0.2, 0.09, 0.28], [0, -0.45, 0.04]);
+      return hip;
+    };
+    u.legL = leg(-1); u.legR = leg(1);
+    let front, back, side, sleeve;
+    if (o.me) {
+      part(g, SARONG_GEO, lam(0xffffff, once('sarong', () => tex(c => checkCloth(c, '#c25a4e', '#8a3230', '#f1dcb4')))), null, [0, 0.6, 0]);
+      const knot = lam(0xffffff, once('knot', () => tex(c => checkCloth(c, '#c25a4e', '#8a3230', '#f1dcb4'))));
+      part(g, G.box, knot, [0.2, 0.13, 0.1], [0, 0.8, 0.26]);
+      front = lam(0xffffff, once('sashF', () => sashShirt(false))); back = lam(0xffffff, once('sashB', () => sashShirt(true)));
+      side = sleeve = lam(0xffffff, once('cream', () => cloth('#f6e8c8')));
+    } else {
+      const hex = '#' + o.shirt.toString(16).padStart(6, '0'), shorts = lam(0xffffff, once('shorts', () => cloth('#33456b')));
+      part(g, G.box, shorts, [0.46, 0.3, 0.28], [0, 0.62, 0]);
+      front = lam(0xffffff, once('shirtF' + hex, () => shirtFront(hex))); back = side = sleeve = lam(0xffffff, once('shirt' + hex, () => cloth(hex)));
+    }
+    // box faces: +x, -x, +y, -y, +z (front), -z (back)
+    part(g, G.box, [side, side, side, side, front, back], [0.5, 0.42, 0.3], [0, 0.98, 0]);
+    const arm = sx => {
+      const sh = new THREE.Group(); sh.position.set(0.33 * sx, 1.15, 0); g.add(sh);
+      part(sh, G.box, sleeve, [0.15, 0.24, 0.16], [0, -0.1, 0]);
+      part(sh, G.box, skin, [0.12, 0.22, 0.13], [0, -0.32, 0]);
+      return sh;
+    };
+    u.armL = arm(-1); u.armR = arm(1);
+    const hairHex = o.me ? HAIRS[0] : HAIRS[(o.n + 1) % HAIRS.length];
+    const headMap = once('head' + skinHex + hairHex + !!o.me, () => headTex(skinHex, hairHex, o.me));
+    // the head glows a little with its own colours, so the face stays readable in the shade of the hat
+    const headMat = once('headMat' + headMap.id, () => ps1(new THREE.MeshLambertMaterial({ map: headMap, emissive: 0x666666, emissiveMap: headMap, flatShading: true })));
+    const head = part(g, HEAD_GEO, headMat, [1.06, 0.95, 1], [0, 1.52, 0.01]);
+    head.rotation.y = -Math.PI / 2 + Math.PI * 0.5;                // texture column 16 (u = 0.25) faces forward (+z)
+    const hatHex = o.me ? '#eec25e' : '#e2d5ae';
+    part(g, HAT_GEO, lam(0xffffff, once('hat' + hatHex, () => hatTex(hatHex))), null, [0, 1.99, -0.1], [-0.24, 0, 0]);
+    if (o.me) g.scale.setScalar(1.1);
     g.position.set(HOME.x + rand(1, 3), 0, HOME.z + rand(3, 4.5));
     u.goal = g.position.clone(); u.walk = 0; u.wait = rand(0, 3);
     return g;
@@ -831,7 +879,7 @@
   // ───────────────────────── crew: you and your workers ─────────────────────────
   const figs = new Map(), claims = new Map(), WALK = 40;   // WALK: squares per game hour
   function makeFig(m) {
-    const g = m.id ? person(SHIRTS[(m.id - 1) % SHIRTS.length], 0xd8d0b0) : farmer(), u = g.userData;
+    const g = person(m.id ? { shirt: SHIRTS[(m.id - 1) % SHIRTS.length], n: m.id } : { me: true }), u = g.userData;
     u.home = g.position.clone(); u.task = null; u.anim = 'idle'; u.gear = null; u.ph = rand(0, 6);
     const tp = new THREE.Group(); tp.position.set(0.36, 1.0, 0.1); g.add(tp); u.tool = tp; tp.visible = false;
     mk(tp, G.box, 0x6a4420, [0.05, 0.05, 0.9], [0, 0, 0.45]); mk(tp, G.box, 0xc0c0c0, [0.22, 0.05, 0.14], [0, -0.03, 0.9]);
