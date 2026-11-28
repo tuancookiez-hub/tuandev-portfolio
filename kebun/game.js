@@ -97,26 +97,20 @@
   T.grass.repeat.set(100, 100);
   T.dirt = tex(g => { speckle(g, '#e8e0d4', ['#d4cabc', '#f4eee4', '#c8bcae'], 300); g.fillStyle = '#b8ac9c'; for (let y = 4; y < 64; y += 8) g.fillRect(0, y, 64, 2); });
 
-  // 64-pixel textures for the farmer, painted in code like everything else
-  const plaid = (base, dark, line) => tex(g => {
+  // 64-pixel textures for the farmer, painted in code. Big simple shapes only: at the size the
+  // character is drawn, fine lines turn into noise.
+  const checks = (base, dark) => tex(g => {
     g.fillStyle = base; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = dark; for (let k = 0; k < 64; k += 16) { g.fillRect(k, 0, 7, 64); g.fillRect(0, k, 64, 7); }
-    g.globalAlpha = 0.55; for (let y = 0; y < 64; y += 16) for (let x = 0; x < 64; x += 16) g.fillRect(x, y, 7, 7);
-    g.globalAlpha = 1; g.fillStyle = line; for (let k = 11; k < 64; k += 16) { g.fillRect(k, 0, 1, 64); g.fillRect(0, k, 64, 1); }
+    g.fillStyle = dark; for (let k = 0; k < 64; k += 16) { g.fillRect(k, 0, 6, 64); g.fillRect(0, k + 4, 64, 6); }
   });
-  T.sarong = plaid('#b8564c', '#7c2f2e', '#f1dcb4');
-  T.sash = plaid('#3f6fb8', '#24447e', '#e8eef8');
-  T.weave = tex(g => {                                  // woven straw: light strands crossing over darker ones
-    g.fillStyle = '#d9a648'; g.fillRect(0, 0, 64, 64);
-    for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x += 8) {
-      const over = ((x + y) / 8) % 2 === 0;
-      g.fillStyle = over ? '#f0c868' : '#c08a34'; g.fillRect(x + 1, y + 1, 6, 6);
-      g.fillStyle = '#a8742a'; g.fillRect(over ? x + 1 : x + 3, over ? y + 3 : y + 1, over ? 6 : 1, over ? 1 : 6);
-    }
+  T.sarong = checks('#c25a4e', '#8a3230');
+  T.sash = checks('#4a7fd0', '#2c539a');
+  T.weave = tex(g => {                                  // straw hat: pale at the tip, three darker rings toward the brim
+    g.fillStyle = '#f2cf72'; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#e0b04c'; g.fillRect(0, 0, 64, 6); g.fillRect(0, 22, 64, 5); g.fillRect(0, 40, 64, 5);
+    g.fillStyle = '#c8922e'; g.fillRect(0, 0, 64, 2);
   });
-  T.weave.repeat.set(5, 2);
-  T.sleeve = tex(g => { g.fillStyle = '#f4e4c2'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#e2cfa6'; g.fillRect(0, 34, 64, 3); g.fillStyle = '#f2c79c'; g.fillRect(0, 37, 64, 27); });
-  T.shirt = tex(g => { speckle(g, '#f4e4c2', ['#ecdab4', '#faeed2'], 120); g.fillStyle = '#e2cfa6'; g.fillRect(30, 0, 3, 64); });
+  T.sleeve = tex(g => { g.fillStyle = '#f6e8c8'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#f2c79c'; g.fillRect(0, 40, 64, 24); });
 
   const matCache = new Map();
   function ps1(m) {
@@ -430,22 +424,26 @@
   // You: the farmer from the game's icon — big head, woven conical hat, cream shirt, blue plaid cloth
   // over one shoulder and a red plaid sarong. About 340 triangles, flat shaded, textures painted above.
   function farmer() {
-    const g = new THREE.Group(), u = g.userData, SKIN = 0xf2c79c, HAIR = 0x5a3a26; scene.add(g);
-    u.legL = mk(g, G.box, SKIN, [0.16, 0.42, 0.16], [-0.11, 0.21, 0]);
-    u.legR = mk(g, G.box, SKIN, [0.16, 0.42, 0.16], [0.11, 0.21, 0]);
-    mk(g, G.cyl, 0xffffff, [0.31, 0.5, 0.25], [0, 0.56, 0], null, T.sarong);
-    mk(g, G.box, 0xffffff, [0.5, 0.42, 0.3], [0, 0.96, 0], null, T.shirt);
-    mk(g, G.box, 0xffffff, [0.19, 0.66, 0.34], [-0.11, 0.97, 0], [0, 0, 0.52], T.sash);
-    u.armL = mk(g, G.box, 0xffffff, [0.13, 0.46, 0.13], [-0.34, 0.93, 0], null, T.sleeve);
-    u.armR = mk(g, G.box, 0xffffff, [0.13, 0.46, 0.13], [0.34, 0.93, 0], null, T.sleeve);
-    mk(g, G.ico, SKIN, [0.36, 0.33, 0.34], [0, 1.43, 0]);
-    mk(g, G.ico, HAIR, [0.385, 0.3, 0.37], [0, 1.52, -0.07]);
-    mk(g, G.box, HAIR, [0.16, 0.12, 0.08], [-0.2, 1.58, 0.25], [0, 0, 0.5]);                 // fringe either side of the face
-    mk(g, G.box, HAIR, [0.16, 0.12, 0.08], [0.2, 1.58, 0.25], [0, 0, -0.5]);
-    for (const sx of [-0.13, 0.13]) mk(g, G.box, 0x3a2a22, [0.06, 0.1, 0.03], [sx, 1.43, 0.325]);   // eyes
-    mk(g, G.box, 0xc0504a, [0.09, 0.05, 0.03], [0, 1.31, 0.32]);                              // smile
-    mk(g, G.cone12, 0xffffff, [0.58, 0.3, 0.58], [0, 1.8, -0.1], [-0.32, 0, 0], T.weave);
-    g.scale.setScalar(1.12);
+    const g = new THREE.Group(), u = g.userData, SKIN = 0xf6cfa4, HAIR = 0x5a3a26; scene.add(g);
+    u.legL = mk(g, G.box, SKIN, [0.15, 0.36, 0.15], [-0.11, 0.18, 0]);
+    u.legR = mk(g, G.box, SKIN, [0.15, 0.36, 0.15], [0.11, 0.18, 0]);
+    mk(g, G.cyl, 0xffffff, [0.3, 0.44, 0.24], [0, 0.5, 0], null, T.sarong);
+    mk(g, G.box, 0xf6e8c8, [0.48, 0.36, 0.28], [0, 0.86, 0]);
+    mk(g, G.box, 0xffffff, [0.2, 0.56, 0.31], [-0.1, 0.87, 0], [0, 0, 0.55], T.sash);
+    u.armL = mk(g, G.box, 0xffffff, [0.13, 0.4, 0.13], [-0.33, 0.85, 0], null, T.sleeve);
+    u.armR = mk(g, G.box, 0xffffff, [0.13, 0.4, 0.13], [0.33, 0.85, 0], null, T.sleeve);
+    // big chibi head: hair wraps the back and top, the face stays clear
+    // the face carries its own soft glow, so the chin facets do not go grey-green from the ground light
+    mk(g, G.ico, SKIN, [0.42, 0.38, 0.39], [0, 1.38, 0]).material = ps1(new THREE.MeshLambertMaterial({ color: 0xe8b98a, emissive: 0x7a5a40, flatShading: true }));
+    mk(g, G.ico, HAIR, [0.445, 0.36, 0.42], [0, 1.47, -0.1]);
+    mk(g, G.box, HAIR, [0.56, 0.1, 0.12], [0, 1.66, 0.26], [0.35, 0, 0]);                       // fringe
+    for (const sx of [-0.15, 0.15]) {
+      mk(g, G.box, 0x33241c, [0.085, 0.14, 0.03], [sx, 1.4, 0.375]);                             // eyes
+      mk(g, G.box, 0xf4a08e, [0.1, 0.055, 0.03], [sx * 1.65, 1.27, 0.35]);                       // cheeks
+    }
+    mk(g, G.box, 0xb8443e, [0.1, 0.06, 0.03], [0, 1.25, 0.385]);                                 // smile
+    mk(g, G.cone12, 0xffffff, [0.66, 0.3, 0.66], [0, 1.9, -0.06], [-0.16, 0, 0], T.weave);
+    g.scale.setScalar(1.1);
     g.position.set(HOME.x + rand(1, 3), 0, HOME.z + rand(3, 4.5));
     u.goal = g.position.clone(); u.walk = 0; u.wait = rand(0, 3);
     return g;
@@ -1805,7 +1803,7 @@
   }
 
   resize(); placeCam(); setSpeed(0); resetWorld(); refresh(); openMenu();
-  window.__kebun = {
+  window.__kebun = { view, placeCam, figs,
     get S() { return S; }, tick, refresh, act, start: id => startGame(freshState(id), true),
     select: s => { sel = s; refresh(); },
     field(x, y, w, h) { sel = { t: 'rect', x, y, w, h }; act('mark'); return selField(); },
