@@ -185,7 +185,19 @@
     .grid { grid-template-columns: 1fr; }
     .meters.three { grid-template-columns: 1fr 1fr; }
     #toast { top: auto; bottom: 48vh; font-size: 14px; width: max-content; }
-    #tip { display: none; }
+    #pops { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
+  .pop { position: absolute; transform: translate(-50%, -50%); font-weight: 700; font-size: 15px; white-space: nowrap; color: #fff; text-shadow: 0 2px 0 #14110b, 0 0 6px #14110bcc; animation: rise 1.6s ease-out forwards; }
+  .pop.gain { color: #ffe36b; } .pop.big { font-size: 26px; }
+  .pop.cost { color: #ffb4a4; font-size: 13px; } .pop.lvl { color: #b9f29a; }
+  @keyframes rise { 0% { opacity: 0; margin-top: 8px; } 12% { opacity: 1; margin-top: 0; } 70% { opacity: 1; } 100% { opacity: 0; margin-top: -64px; } }
+  .pop.big { animation: riseBig 1.7s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+  @keyframes riseBig { 0% { opacity: 0; margin-top: 10px; scale: .5; } 15% { opacity: 1; scale: 1.25; } 30% { scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; margin-top: -90px; } }
+  #money { transition: color .2s; display: inline-block; }
+  #money.up { color: #b9f29a; animation: bump .5s ease-out; } #money.down { color: #ffb4a4; }
+  @keyframes bump { 30% { scale: 1.22; } 100% { scale: 1; } }
+  #ghost { position: fixed; z-index: 16; pointer-events: none; background: var(--hud); color: var(--hud-text); border: 1px solid var(--sun); padding: 3px 8px; font-size: 13px; font-weight: 700; }
+  #ghost[hidden] { display: none; }
+  #tip { display: none; }
   }
   #tip { position: fixed; z-index: 30; max-width: 260px; background: var(--hud); color: var(--hud-text); padding: 5px 8px; font-size: 12px; pointer-events: none; border: 1px solid #5c4d30; }
   #tip[hidden] { display: none; }
@@ -210,6 +222,8 @@
 <div id="log"></div>
 <div id="tip" hidden></div>
 <div id="toast" hidden></div>
+<div id="pops"></div>
+<div id="ghost" hidden></div>
 
 <div id="title" class="overlay">
   <div class="sheet card">

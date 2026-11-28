@@ -623,7 +623,7 @@
       id: S.nextField++, x, y, w, h, crop: null, age: 0, health: 100, moisture: 60, irrigation: false, pest: null, ready: false,
       harvests: 0, over: 0, stock: 0, since: 0, thirsty: false, frac: 0,
       ph: +(R().soil.ph + rand(-0.15, 0.15)).toFixed(2), tested: false, limed: 0, care: 1, done: {}, told: {}, prev: null, repeat: 0,
-      has: new Array(w * h).fill(0), jobs: [], auto: { water: true, harvest: true, fert: false, spray: false }
+      has: new Array(w * h).fill(0), jobs: [], auto: { water: true, harvest: true, fert: true, spray: true, replant: true }, alt: null
     };
   }
   function readSave() {
@@ -633,6 +633,7 @@
         const base = freshState(s.region);
         for (const id in C) if (!s.mult[id]) s.mult[id] = 1;
         s.tools = Object.assign(base.tools, s.tools); s.stats = Object.assign(base.stats, s.stats);
+        for (const f of s.fields) if (f.auto.replant === undefined) Object.assign(f.auto, { fert: true, spray: true, replant: true });
         for (const m of s.crew) if (!m.xp) Object.assign(m, newHand(0, m.name), { id: m.id, pin: m.pin });
         return Object.assign(base, s);
       }
@@ -695,6 +696,15 @@
     logLines.length = Math.min(logLines.length, 6);
     $('log').innerHTML = logLines.join('');
   }
+  // a number that floats up from a place in the world (or from the cash counter) and fades
+  function popAt(sx, sy, text, cls) {
+    const el = document.createElement('div'); el.className = 'pop ' + (cls || ''); el.textContent = text;
+    el.style.left = sx + 'px'; el.style.top = sy + 'px'; $('pops').appendChild(el);
+    setTimeout(() => el.remove(), 1700);
+  }
+  function popWorld(x, y, z, text, cls) { tmp.set(x, y, z).project(cam); popAt((tmp.x + 1) / 2 * innerWidth, (1 - tmp.y) / 2 * innerHeight, text, cls); }
+  const popField = (f, text, cls) => popWorld(f.x + f.w / 2 - GW / 2, 1.2, f.y + f.h / 2 - GH / 2, text, cls);
+  let shownMoney = null, moneyFlash = 0;
   let toastAt = 0;
   function toast(html) { const t = $('toast'); t.innerHTML = html; t.hidden = false; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); toastAt = performance.now(); }
   function alertEvent(msg) { log(msg, 'warn'); beep([220, 165], 0.09); if (S.autoPause && S.speed >= 2) setSpeed(0); }
@@ -825,7 +835,7 @@
     if (type === 'plant') { cost = plantCost(arg, f); cat = 'Planting'; }
     if (cost) {
       if (S.money < cost) { if (!quiet) pay(cost, (s ? s.name : JOBNAME[type]).toLowerCase() + ' on ' + fname(f), cat); return false; }
-      spend(cost, cat);
+      spend(cost, cat); if (started) popField(f, '−' + rm(cost), 'cost');
     }
     const queued = t => f.jobs.some(j => j.type === t);
     if (type === 'plant') { if (needsClear(f) && !queued('clear')) addJob(f, 'clear'); if (needsTill(f) && !queued('till')) addJob(f, 'till'); }
@@ -930,7 +940,7 @@
     const hc = hcOf(k.j) / (u.gear ? F.TOOLS[u.gear].x[type] * (pk('crew', 'machines') ? 1.25 : 1) : 1) / ((1 + 0.15 * (was - 1)) * (m.energy < 25 ? 0.6 : 1)), need = (1 - k.j.prog[k.k]) * hc, use = Math.min(t, need), i = cellOf(k.f, k.k);
     k.j.prog[k.k] = use >= need - 1e-9 ? 1 : k.j.prog[k.k] + use / hc;
     m.xp[sk] += use * (pk('crew', 'people') ? 1.5 : 1); m.energy = Math.max(0, m.energy - use * (DRAIN[type] || 4) * (u.gear ? 0.5 : 1));
-    if (lvl(m.xp[sk]) > was) { log(`${m.name} is now ${LVNAME[was + 1].toLowerCase()} at ${SKILLS[sk].toLowerCase()} — ${15 * was}% faster than a novice.`, 'gain'); beep([523, 659, 784], 0.07); }
+    if (lvl(m.xp[sk]) > was) { log(`${m.name} is now ${LVNAME[was + 1].toLowerCase()} at ${SKILLS[sk].toLowerCase()} — ${15 * was}% faster than a novice.`, 'gain'); { const fg = figs.get(m.id); if (fg) popWorld(fg.position.x, 2.4, fg.position.z, `${m.name}: ${SKILLS[sk]} ↑`, 'lvl'); } beep([523, 659, 784], 0.07); }
     if (type === 'clear') { S.land.grass[i] = 1 - k.j.prog[k.k]; dirty.add(i); }
     if (type === 'till') { S.land.till[i] = k.j.prog[k.k]; S.land.grass[i] = 0; dirty.add(i); }
     if (k.j.prog[k.k] >= 1) { cellDone(k.f, k.j, k.k); dropTask(u); nextJob(k.f); }
@@ -978,11 +988,19 @@
     if (c.model === 'continuous') { p.stock = 0; p.since = 0; }
     else {
       p.harvests++;
-      if (p.harvests >= c.harvests) { clearCrop(p); tail = ' The field is empty again.'; }
+      if (p.harvests >= c.harvests) {
+        // Rotation runs itself: once a field has grown two different crops it alternates between them.
+        const before = p.prev; clearCrop(p);
+        if (before && before !== id) p.alt = before;
+        const next = p.auto.replant ? (rotates(id) ? (p.alt && p.alt !== id ? p.alt : null) : id) : null;
+        if (next && order(p, 'plant', true, next)) tail = ` Replanting with ${C[next].name}.`;
+        else tail = next ? ' Not enough cash to replant.' : ' The field is empty — pick the next crop.';
+      }
     }
     log(`${fname(p)}: sold ${qty.toLocaleString()} ${c.unit} of ${c.name} for ${rm(income)}.${tail}`, 'gain');
-    beep([660, 880]);
-    toast(`<b>Sold</b> ${qty.toLocaleString()} ${c.unit} of ${c.name} at RM${price(id).toFixed(2)} <span class="plus">+${rm(income)}</span>` + (c.model === 'flush' && !p.crop ? '<small>The buyer collected it at the farm gate. The field is empty — choose the next crop.</small>' : '<small>The buyer collected it at the farm gate.</small>'));
+    beep([784, 988, 1175, 1568, 2093], 0.06, 0.05);
+    popField(p, '+' + rm(income), 'gain big');
+    toast(`<b>Sold</b> ${qty.toLocaleString()} ${c.unit} of ${c.name} <span class="plus">+${rm(income)}</span><small>${tail.trim() || 'The buyer collected it at the farm gate.'}</small>`);
     checkGoals();
   }
   function becameReady(p) {
@@ -1065,6 +1083,7 @@
   }
   function monthEnd() {
     spend(payroll(), 'Wages');
+    { const r = $('money').getBoundingClientRect(); popAt(r.left + r.width / 2, r.bottom + 6, '−' + rm(payroll() + E.living) + ' monthly bills', 'cost'); }
     spend(E.living, 'Living costs');
     spend(S.loan * E.loanRate / 12, 'Loan interest');
     if (S.money < 0) {
@@ -1118,7 +1137,7 @@
         ['Mark out a small field', () => S.fields.length > 0, HOW_MARK + ' 4×4 squares is plenty.'],
         ['Test the soil', () => S.stats.tests > 0, 'Click your field, then press “Test the soil”. It tells you the pH.'],
         ['Plant your first crop', () => S.stats.planted > 0, 'Click the field, “Choose a crop to plant”, and pick a fast one such as kangkung. You and the crew clear, till and plant it.'],
-        ['Sell your first harvest', () => S.stats.sales > 0, 'Do each step as it falls due in the field panel and keep it watered. When it is ready, “Harvest and sell” picks it and the buyer pays on the spot. Speed time up with 2 or 3.']],
+        ['Sell your first harvest', () => S.stats.sales > 0, 'Your crew waters, feeds and treats the crop by itself. When it is ready they harvest it and the buyer pays on the spot. Speed time up with 2 or 3.']],
       reward: 'You register as a farmer with the Department of Agriculture. With a first sale on record, the bank will lend up to RM20,000.' },
     { name: 'Find your market', real: 'Fast vegetables bring in cash every few weeks. The next problem is selling: a steady buyer matters more than a big harvest.',
       tasks: [
@@ -1377,7 +1396,7 @@
 
     if (c) {
       const so = (k, label, tip) => btn('auto', label, k, 'chip' + (f.auto[k] ? ' on' : ''), tip + (f.auto[k] ? ' On — click to turn off.' : ' Off — click to turn on.'));
-      h += `<div class="lab">Standing orders</div><div class="chips">${so('fert', 'Calendar', 'The crew does each feeding and field-work step when it falls due.')}${so('water', 'Water', 'The crew waters when the soil gets dry.')}${so('harvest', 'Harvest', 'The crew harvests and sells as soon as the crop is ready.')}${so('spray', 'Pests', 'The crew treats pests and diseases as soon as they are found.')}</div>`;
+      h += `<div class="lab">Standing orders</div><div class="chips">${so('fert', 'Calendar', 'The crew does each feeding and field-work step when it falls due.')}${so('water', 'Water', 'The crew waters when the soil gets dry.')}${so('harvest', 'Harvest', 'The crew harvests and sells as soon as the crop is ready.')}${so('spray', 'Pests', 'The crew treats pests and diseases as soon as they are found.')}${so('replant', 'Replant', 'After the last harvest the crew replants by itself, alternating between the last two different crops grown here.')}</div>`;
     }
     h += `<div class="lab">Crew kept on this field</div><div class="chips">${S.crew.map(m => btn('pin', m.name, m.id, 'chip' + (m.pin === f.id ? ' on' : ''), m.pin === f.id ? `${m.name} works only here. Click to release.` : `Keep ${m.name} working on this field only.`)).join('')}</div>`;
 
@@ -1430,10 +1449,11 @@
       if (rotates(id) && f.prev) tags += fit.rot < 1 ? `<span class="tag bad">Same as last crop −${Math.round((1 - fit.rot) * 100)}%</span>` : '<span class="tag good">Good rotation</span>';
       if (fit.thirsty) tags += '<span class="tag bad">Dry spell: needs watering</span>';
       if (fit.flood) tags += '<span class="tag bad">Flood season ahead</span>';
-      h += `<button class="item" data-act="pick" data-arg="${id}"><h4>${c.name}</h4><span class="sub">${c.en}</span>
+      h += `<div class="item"><h4>${c.name}</h4><span class="sub">${c.en}</span>
         <span class="row"><span>Fit for this plot</span><b class="${pct >= 100 ? 'good' : pct < 80 ? 'bad' : ''}">${pct}%${f.tested ? '' : ' ?'}</b></span>${bar(Math.min(100, pct / 1.2), pct < 80 ? 'red' : pct < 100 ? 'gold' : '')}<span>${tags}</span>
         <span class="row"><span>First harvest</span><b>${time}</b></span><span class="row"><span>To plant</span><b>${rm(plantCost(id, f))}</b></span>
-        <span class="row"><span>${flush ? 'Expected sales' : 'Sales a year, mature'}</span><b>${rm(gross)}</b></span><span class="row"><span>${flush ? 'Per month of growing' : 'Per month, mature'}</span><b>${rm(gross / months)}</b></span></button>`;
+        <span class="row"><span>${flush ? 'Expected sales' : 'Sales a year, mature'}</span><b>${rm(gross)}</b></span><span class="row"><span>${flush ? 'Per month of growing' : 'Per month, mature'}</span><b>${rm(gross / months)}</b></span>
+        <div class="foot"><button class="chip" data-act="pick" data-arg="${id}">How to grow it</button><button class="go" data-act="plant" data-arg="${id}">Plant</button></div></div>`;
     }
     return h + '</div>';
   }
@@ -1564,7 +1584,6 @@
     const m = dateOf(S.day).getMonth(), hh = Math.floor(S.hour), mm = Math.floor((S.hour % 1) * 6) * 10;
     $('date').textContent = `${dateStr()}${S.speed < 3 ? ` · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}` : ''}`;
     $('weather').textContent = `${R().name} · ${S.raining ? 'Rain' : 'Sunny'} · ${F.season(m)}${S.elnino ? ' · El Niño' : ''}`;
-    $('money').textContent = rm(S.money);
     $('worth').textContent = `Net worth ${rm(netWorth())}` + (S.loan ? ` · loan ${rm(S.loan)}` : '');
     $('sound').textContent = 'Sound: ' + (S.muted ? 'off' : TRACKS[ambNow()][0]);
     const top = $('top').offsetHeight + 10 + 'px';
@@ -1580,6 +1599,7 @@
       return `<div><span>${C[id].name}</span><span>RM${price(id).toFixed(2)}/${C[id].unit.replace(/s$/, '')} ${t}</span></div>`;
     }).join('') || '<span class="sub">Prices of what you grow show here.</span>';
     if (sel && sel.t === 'field' && !selField()) sel = null;
+    if (sel && sel.t === 'crew' && !S.crew.some(m => m.id === sel.id)) sel = null;
     const f = selField(), r = f || (sel && sel.t === 'rect' ? sel : sel && sel.t === 'parcel' ? { x: sel.p % PCOLS * PW, y: Math.floor(sel.p / PCOLS) * PW, w: PW, h: PW } : dragRect);
     selBox.visible = !!r;
     if (r) { selBox.position.set(r.x - GW / 2, 0, r.y - GH / 2); selBox.scale.set(r.w, 1, r.h); }
@@ -1588,6 +1608,13 @@
       stats = fieldStats(f);
       sig = ['f', f.id, f.crop, f.ready, f.pest, f.tested, f.thirsty, dueSteps(f).map(s => s.id), f.jobs.map(j => j.step), f.irrigation, confirmRemove, f.jobs.map(j => j.type), Object.values(f.auto), S.crew.map(m => m.id + ':' + m.pin), needsClear(f), needsTill(f), Math.round(S.money / 50)].join('|');
       actions = () => fieldActions(f);
+    } else if (sel && sel.t === 'crew') {
+      const m = S.crew.find(m => m.id === sel.id);
+      stats = `<h2>${m.name}</h2><div class="sub">${m.id ? rm(wageOf(m)) + ' a month' : 'the owner'} · ${doingWhat(m)}</div><div class="meters">${meter('Energy', m.energy, m.energy < 25 ? 'red' : 'blue')}<div><span>Kept on <b>${m.pin ? 'Field ' + m.pin : 'anywhere'}</b></span></div></div><div class="lab">Skills</div>` +
+        Object.keys(SKILLS).map(sk => row(SKILLS[sk], `${LVNAME[lvl(m.xp[sk])]} <span class="sub">+${15 * (lvl(m.xp[sk]) - 1)}%</span>`)).join('') +
+        '<div class="note">Drag this person onto a field to keep them working there. Drop them on open ground to let them work anywhere.</div>';
+      sig = 'c|' + m.id + '|' + m.pin + '|' + S.crew.length;
+      actions = () => (m.pin ? btn('free', 'Let them work anywhere', m.id, 'chip') : '') + (m.id ? btn('fire', 'Let go', m.id, 'chip risk', 'End this worker\'s employment.') : '');
     } else if (sel && sel.t === 'rect') {
       const bad = rectOk(sel);
       stats = `<h2>New field</h2><div class="sub">${sel.w}×${sel.h} squares · ${ha(sel.w * sel.h)}</div>` + (bad === 'land' ? '<div class="note bad">Part of this is not your land.</div>' : bad === 'field' ? '<div class="note bad">This overlaps an existing field.</div>' : `<div class="note">By hand, one person clears and tills about 3 squares a day — this would take one person roughly ${Math.ceil(sel.w * sel.h * (F.WORK.clear + F.WORK.till) / 11)} days.</div>`);
@@ -1666,7 +1693,7 @@
     $('title').hidden = false;
   }
   function startGame(state, fresh) {
-    S = state; started = true; sel = null; confirmRemove = false; logLines = []; actionSig = ''; questSig = '';
+    S = state; shownMoney = null; started = true; sel = null; confirmRemove = false; logLines = []; actionSig = ''; questSig = '';
     $('title').hidden = true; $('autoPause').checked = S.autoPause;
     resetWorld(); setSpeed(fresh ? 1 : 0); refresh();
     if (fresh) {
@@ -1725,6 +1752,16 @@
         drag = null; dragRect = null; return;
       }
     }
+    if (started && !markMode && (touch || e.button === 0)) {          // did the press land on one of the crew?
+      for (const [id, fg] of figs) {
+        tmp.set(fg.position.x, 1, fg.position.z).project(cam);
+        if (Math.hypot((tmp.x + 1) / 2 * innerWidth - e.clientX, (1 - tmp.y) / 2 * innerHeight - e.clientY) < (touch ? 30 : 22)) {
+          drag = { x: e.clientX, y: e.clientY, moved: false, worker: id, touch };
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+          return;
+        }
+      }
+    }
     const moving = touch ? !markMode : e.button !== 0;
     drag = { x: e.clientX, y: e.clientY, moved: false, orbit: moving, touch, a: moving ? null : cellAt(e) };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
@@ -1743,6 +1780,12 @@
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < (drag.touch ? 9 : 5)) return;
     drag.moved = true;
+    if (drag.worker !== undefined) {
+      const m = S.crew.find(m => m.id === drag.worker), c = cellAt(e), f = inGrid(c) ? fieldAt[c.y * GW + c.x] : null, gh = $('ghost');
+      gh.hidden = false; gh.style.left = e.clientX + 14 + 'px'; gh.style.top = e.clientY + 10 + 'px';
+      gh.textContent = m ? (f ? `${m.name} → ${fname(f)}` : `${m.name} → works anywhere`) : '';
+      return;
+    }
     if (drag.orbit) { drag.x = e.clientX; drag.y = e.clientY; const u = 2 * view.size / innerHeight; pan(-dx * u, -dy * u); return; }
     const b = cellAt(e);
     if (!started || !drag.a || !b) return;
@@ -1754,7 +1797,17 @@
     touches.delete(e.pointerId);
     if (pinch) { if (touches.size < 2) pinch = null; drag = null; return; }
     const d = drag; drag = null;
+    $('ghost').hidden = true;
     if (!d || !started || e.type === 'pointercancel') { dragRect = null; return; }
+    if (d.worker !== undefined) {
+      const m = S.crew.find(m => m.id === d.worker); if (!m) return;
+      if (d.moved) {
+        const c = cellAt(e), f = inGrid(c) ? fieldAt[c.y * GW + c.x] : null;
+        m.pin = f ? f.id : 0; beep([440, 550], 0.05, 0.03);
+        toast(f ? `<b>${m.name}</b> now works only on ${fname(f)}` : `<b>${m.name}</b> goes wherever there is work`);
+      } else { sel = { t: 'crew', id: m.id }; $('panel').classList.remove('min'); beep([500], 0.04, 0.02); }
+      refresh(); return;
+    }
     if (d.orbit && (d.moved || !d.touch)) return;            // the view was moved; a still touch is a tap
     confirmRemove = false;
     if (d.moved) { sel = dragRect; dragRect = null; }
@@ -1787,6 +1840,16 @@
       if (S.day !== day0 || now - uiAt > 400) { uiAt = now; refresh(); }
     }
     paintLand(); syncFields(now);
+    if (started) {                                           // the cash counter rolls to its new value and flashes
+      if (shownMoney === null || Math.abs(S.money - shownMoney) > 5e5) shownMoney = S.money;
+      const gap = S.money - shownMoney;
+      if (Math.abs(gap) > 0.5) {
+        if (Math.abs(gap) > 20 && !moneyFlash) { $('money').className = gap > 0 ? 'up' : 'down'; moneyFlash = now; }
+        shownMoney += Math.abs(gap) < 2 ? gap : gap * Math.min(1, dt * 5);
+        $('money').textContent = rm(shownMoney);
+      } else if ($('money').textContent !== rm(S.money)) $('money').textContent = rm(S.money);
+      if (moneyFlash && now - moneyFlash > 700) { $('money').className = ''; moneyFlash = 0; }
+    }
     if (toastAt && now - toastAt > 6000) { $('toast').hidden = true; toastAt = 0; }
 
     const t = now / 1000;
@@ -1851,7 +1914,7 @@
   }
 
   resize(); placeCam(); setSpeed(0); resetWorld(); refresh(); openMenu();
-  window.__kebun = { view, placeCam, figs,
+  window.__kebun = { view, placeCam, figs, cam,
     get S() { return S; }, tick, refresh, act, start: id => startGame(freshState(id), true),
     select: s => { sel = s; refresh(); },
     field(x, y, w, h) { sel = { t: 'rect', x, y, w, h }; act('mark'); return selField(); },
