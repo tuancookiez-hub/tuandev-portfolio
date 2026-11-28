@@ -97,6 +97,27 @@
   T.grass.repeat.set(100, 100);
   T.dirt = tex(g => { speckle(g, '#e8e0d4', ['#d4cabc', '#f4eee4', '#c8bcae'], 300); g.fillStyle = '#b8ac9c'; for (let y = 4; y < 64; y += 8) g.fillRect(0, y, 64, 2); });
 
+  // 64-pixel textures for the farmer, painted in code like everything else
+  const plaid = (base, dark, line) => tex(g => {
+    g.fillStyle = base; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = dark; for (let k = 0; k < 64; k += 16) { g.fillRect(k, 0, 7, 64); g.fillRect(0, k, 64, 7); }
+    g.globalAlpha = 0.55; for (let y = 0; y < 64; y += 16) for (let x = 0; x < 64; x += 16) g.fillRect(x, y, 7, 7);
+    g.globalAlpha = 1; g.fillStyle = line; for (let k = 11; k < 64; k += 16) { g.fillRect(k, 0, 1, 64); g.fillRect(0, k, 64, 1); }
+  });
+  T.sarong = plaid('#b8564c', '#7c2f2e', '#f1dcb4');
+  T.sash = plaid('#3f6fb8', '#24447e', '#e8eef8');
+  T.weave = tex(g => {                                  // woven straw: light strands crossing over darker ones
+    g.fillStyle = '#d9a648'; g.fillRect(0, 0, 64, 64);
+    for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x += 8) {
+      const over = ((x + y) / 8) % 2 === 0;
+      g.fillStyle = over ? '#f0c868' : '#c08a34'; g.fillRect(x + 1, y + 1, 6, 6);
+      g.fillStyle = '#a8742a'; g.fillRect(over ? x + 1 : x + 3, over ? y + 3 : y + 1, over ? 6 : 1, over ? 1 : 6);
+    }
+  });
+  T.weave.repeat.set(5, 2);
+  T.sleeve = tex(g => { g.fillStyle = '#f4e4c2'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#e2cfa6'; g.fillRect(0, 34, 64, 3); g.fillStyle = '#f2c79c'; g.fillRect(0, 37, 64, 27); });
+  T.shirt = tex(g => { speckle(g, '#f4e4c2', ['#ecdab4', '#faeed2'], 120); g.fillStyle = '#e2cfa6'; g.fillRect(30, 0, 3, 64); });
+
   const matCache = new Map();
   function ps1(m) {
     m.onBeforeCompile = s => {
@@ -402,6 +423,29 @@
     u.armR = mk(g, G.box, 0xb8845a, [0.14, 0.5, 0.14], [0.36, 0.85, 0]);
     mk(g, G.ico, 0xb8845a, [0.19, 0.2, 0.19], [0, 1.33, 0]);
     mk(g, G.cone12, hat, [0.5, 0.26, 0.5], [0, 1.58, 0]);
+    g.position.set(HOME.x + rand(1, 3), 0, HOME.z + rand(3, 4.5));
+    u.goal = g.position.clone(); u.walk = 0; u.wait = rand(0, 3);
+    return g;
+  }
+  // You: the farmer from the game's icon — big head, woven conical hat, cream shirt, blue plaid cloth
+  // over one shoulder and a red plaid sarong. About 340 triangles, flat shaded, textures painted above.
+  function farmer() {
+    const g = new THREE.Group(), u = g.userData, SKIN = 0xf2c79c, HAIR = 0x5a3a26; scene.add(g);
+    u.legL = mk(g, G.box, SKIN, [0.16, 0.42, 0.16], [-0.11, 0.21, 0]);
+    u.legR = mk(g, G.box, SKIN, [0.16, 0.42, 0.16], [0.11, 0.21, 0]);
+    mk(g, G.cyl, 0xffffff, [0.31, 0.5, 0.25], [0, 0.56, 0], null, T.sarong);
+    mk(g, G.box, 0xffffff, [0.5, 0.42, 0.3], [0, 0.96, 0], null, T.shirt);
+    mk(g, G.box, 0xffffff, [0.19, 0.66, 0.34], [-0.11, 0.97, 0], [0, 0, 0.52], T.sash);
+    u.armL = mk(g, G.box, 0xffffff, [0.13, 0.46, 0.13], [-0.34, 0.93, 0], null, T.sleeve);
+    u.armR = mk(g, G.box, 0xffffff, [0.13, 0.46, 0.13], [0.34, 0.93, 0], null, T.sleeve);
+    mk(g, G.ico, SKIN, [0.36, 0.33, 0.34], [0, 1.43, 0]);
+    mk(g, G.ico, HAIR, [0.385, 0.3, 0.37], [0, 1.52, -0.07]);
+    mk(g, G.box, HAIR, [0.16, 0.12, 0.08], [-0.2, 1.58, 0.25], [0, 0, 0.5]);                 // fringe either side of the face
+    mk(g, G.box, HAIR, [0.16, 0.12, 0.08], [0.2, 1.58, 0.25], [0, 0, -0.5]);
+    for (const sx of [-0.13, 0.13]) mk(g, G.box, 0x3a2a22, [0.06, 0.1, 0.03], [sx, 1.43, 0.325]);   // eyes
+    mk(g, G.box, 0xc0504a, [0.09, 0.05, 0.03], [0, 1.31, 0.32]);                              // smile
+    mk(g, G.cone12, 0xffffff, [0.58, 0.3, 0.58], [0, 1.8, -0.1], [-0.32, 0, 0], T.weave);
+    g.scale.setScalar(1.12);
     g.position.set(HOME.x + rand(1, 3), 0, HOME.z + rand(3, 4.5));
     u.goal = g.position.clone(); u.walk = 0; u.wait = rand(0, 3);
     return g;
@@ -789,7 +833,7 @@
   // ───────────────────────── crew: you and your workers ─────────────────────────
   const figs = new Map(), claims = new Map(), WALK = 40;   // WALK: squares per game hour
   function makeFig(m) {
-    const g = person(m.id ? SHIRTS[(m.id - 1) % SHIRTS.length] : 0x2f8a8a, m.id ? 0xd8d0b0 : 0xe0c878), u = g.userData;
+    const g = m.id ? person(SHIRTS[(m.id - 1) % SHIRTS.length], 0xd8d0b0) : farmer(), u = g.userData;
     u.home = g.position.clone(); u.task = null; u.anim = 'idle'; u.gear = null; u.ph = rand(0, 6);
     const tp = new THREE.Group(); tp.position.set(0.36, 1.0, 0.1); g.add(tp); u.tool = tp; tp.visible = false;
     mk(tp, G.box, 0x6a4420, [0.05, 0.05, 0.9], [0, 0, 0.45]); mk(tp, G.box, 0xc0c0c0, [0.22, 0.05, 0.14], [0, -0.03, 0.9]);
