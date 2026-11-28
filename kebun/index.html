@@ -197,6 +197,13 @@
   @keyframes bump { 30% { scale: 1.22; } 100% { scale: 1; } }
   #ghost { position: fixed; z-index: 16; pointer-events: none; background: var(--hud); color: var(--hud-text); border: 1px solid var(--sun); padding: 3px 8px; font-size: 13px; font-weight: 700; }
   #ghost[hidden] { display: none; }
+  #buildbar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 12; display: flex; gap: 4px; padding: 6px; background: #211a10ee; border: 2px solid #0e0b06; max-width: calc(100vw - 12px); overflow-x: auto; }
+  #buildbar[hidden] { display: none; }
+  #buildbar button { white-space: nowrap; background: var(--paper); min-width: 84px; }
+  #buildbar button.on { background: var(--sun); }
+  #buildBtn.on { background: var(--sun); color: var(--ink); }
+  body.building #view { cursor: crosshair; }
+  @media (max-width: 700px) { #buildbar { bottom: 52px; } #buildBtn { order: 4; } }
   #tip { display: none; }
   }
   #tip { position: fixed; z-index: 30; max-width: 260px; background: var(--hud); color: var(--hud-text); padding: 5px 8px; font-size: 12px; pointer-events: none; border: 1px solid #5c4d30; }
@@ -210,6 +217,7 @@
   <span id="speeds"></span>
   <label data-tip="Drop to pause when a crop is ready, a pest appears or a step falls due."><input type="checkbox" id="autoPause"> Pause on events</label>
   <div id="purse"><div id="money"></div><div id="worth"></div></div>
+  <button id="buildBtn" class="hudbtn main" data-tip="Lay paths and place buildings on your land">Build</button>
   <button id="shop" class="hudbtn main" data-tip="Machines, crew, bank and accounts (B)">Farm office</button>
   <button id="office" class="hudbtn" data-tip="What needs doing across the farm (Esc)">To do</button>
   <button id="helpBtn" class="hudbtn" data-tip="How to play and the crop almanac (H)">Help</button>
@@ -221,6 +229,7 @@
 <div id="panel" class="sheet"><button id="sheetToggle" class="fold" aria-label="Show or hide this panel"></button><div id="stats"></div><div id="actions"></div></div>
 <div id="log"></div>
 <div id="tip" hidden></div>
+<div id="buildbar" hidden></div>
 <div id="toast" hidden></div>
 <div id="pops"></div>
 <div id="ghost" hidden></div>

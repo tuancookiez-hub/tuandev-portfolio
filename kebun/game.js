@@ -524,6 +524,84 @@
   for (let i = 0; i < NC; i++) for (let j = 0; j < TUFTS; j++)
     tuftBase.push({ x: wx(i % GW) + rand(-0.42, 0.42), z: wz(Math.floor(i / GW)) + rand(-0.42, 0.42), w: rand(0.15, 0.26), h: rand(0.5, 0.95), r: rand(0, 3), c: rand(0.78, 1.1) });
   const fieldAt = new Array(NC).fill(null);
+  // Things you place on your own land. Paths make walking fast; buildings are where work starts from.
+  const BDEF = { store: { w: 2, h: 2 }, nursery: { w: 2, h: 2 }, packing: { w: 2, h: 2 }, quarters: { w: 3, h: 2 } }, PATH_COST = 15;
+  const blockedAt = new Array(NC).fill(null), buildObjs = [];
+  const pathTiles = new THREE.InstancedMesh(G.box, ps1(new THREE.MeshLambertMaterial({ map: T.path })), NC);
+  pathTiles.receiveShadow = true; pathTiles.frustumCulled = false; scene.add(pathTiles);
+  function paintPaths() {
+    for (let i = 0; i < NC; i++) {
+      const on = S.land.path[i] ? 1 : 0;
+      dummy.position.set(wx(i % GW), 0.05, wz(Math.floor(i / GW))); dummy.rotation.set(0, 0, 0); dummy.scale.set(on, on * 0.08, on); dummy.updateMatrix();
+      pathTiles.setMatrixAt(i, dummy.matrix);
+    }
+    pathTiles.instanceMatrix.needsUpdate = true;
+  }
+  function buildModel(b) {
+    const d = BDEF[b.type], g = new THREE.Group(), w = d.w, h = d.h;
+    g.position.set(b.x - GW / 2 + w / 2, 0, b.y - GH / 2 + h / 2);
+    mk(g, G.box, 0xffffff, [w - 0.1, 0.08, h - 0.1], [0, 0.05, 0], null, T.path);
+    const posts = (y, col) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) mk(g, G.box, col, [0.12, y, 0.12], [sx * (w / 2 - 0.2), y / 2, sz * (h / 2 - 0.2)]); };
+    const roof = (y, map, col) => mk(g, G.prism, col || 0xffffff, [h * 0.3, w * 0.98, h * 0.6], [0, y, 0], [Math.PI / 2, 0, Math.PI / 2], map);
+    if (b.type === 'store') {
+      mk(g, G.box, 0xffffff, [w * 0.8, 1.2, h * 0.66], [0, 0.66, -0.1], null, T.wood); roof(1.5, T.zinc);
+      mk(g, G.box, 0x3a2410, [0.5, 0.8, 0.06], [0, 0.46, h * 0.33 - 0.08]);
+      for (let k = 0; k < 3; k++) mk(g, G.box, 0xeadfc0, [0.34, 0.2, 0.26], [-0.5 + k * 0.4, 0.2 + (k === 1 ? 0.2 : 0), h / 2 - 0.3]);
+    } else if (b.type === 'nursery') {
+      posts(1.3, 0x6a4420); mk(g, G.box, 0x2f6a3a, [w * 0.95, 0.06, h * 0.95], [0, 1.33, 0]);
+      for (let k = 0; k < 8; k++) { mk(g, G.box, 0x4a3a2a, [0.2, 0.16, 0.2], [-0.6 + (k % 4) * 0.4, 0.18, k < 4 ? -0.35 : 0.35]); mk(g, G.cone4, 0x5ad070, [0.1, 0.3, 0.1], [-0.6 + (k % 4) * 0.4, 0.4, k < 4 ? -0.35 : 0.35]); }
+    } else if (b.type === 'packing') {
+      posts(1.25, 0x6a4420); roof(1.5, T.zinc, 0xbfd6e6);
+      mk(g, G.box, 0xffffff, [w * 0.6, 0.5, 0.5], [0, 0.34, -0.2], null, T.wood);
+      for (let k = 0; k < 3; k++) mk(g, G.box, 0xc8923e, [0.36, 0.3, 0.36], [-0.5 + k * 0.5, 0.25 + (k === 2 ? 0.3 : 0), 0.45]);
+    } else {
+      posts(0.5, 0x5a3816); mk(g, G.box, 0xe8dcc0, [w * 0.9, 1.0, h * 0.62], [0, 0.98, -0.05]); roof(1.72, T.zinc, 0xd89a7a);
+      for (const sx of [-0.7, 0.7]) mk(g, G.box, 0x3a2410, [0.42, 0.7, 0.06], [sx, 0.86, h * 0.31 - 0.04]);
+      mk(g, G.box, 0x6a4420, [w * 0.9, 0.08, 0.3], [0, 0.48, h * 0.31 + 0.12]);
+    }
+    return g;
+  }
+  function syncBuilds() {
+    for (const g of buildObjs) scene.remove(g); buildObjs.length = 0; blockedAt.fill(null);
+    for (const b of S.builds) {
+      const d = BDEF[b.type];
+      for (let y = b.y; y < b.y + d.h; y++) for (let x = b.x; x < b.x + d.w; x++) blockedAt[y * GW + x] = b;
+      const g = buildModel(b); scene.add(g); buildObjs.push(g);
+    }
+    paintPaths();
+  }
+  const builtOf = type => S.builds.find(b => b.type === type);
+  const doorOf = b => [b.x + BDEF[b.type].w / 2 - GW / 2, b.y + BDEF[b.type].h - GH / 2 + 0.45];       // just outside the front
+  // ── getting around: workers follow the cheapest route, so paths you lay get used ──
+  const cellIdx = (x, z) => clamp(Math.floor(z + GH / 2), 0, GH - 1) * GW + clamp(Math.floor(x + GW / 2), 0, GW - 1);
+  const moveCost = i => S.land.path[i] ? 0.45 : blockedAt[i] ? 40 : (S.land.own[parcelOf(i)] ? S.land.grass[i] : 1) > 0.5 ? 1.8 : 1;
+  const paceAt = (x, z) => Math.abs(x) > GW / 2 || Math.abs(z) > GH / 2 ? 1 : 1 / Math.min(2.2, moveCost(cellIdx(x, z)));
+  const gCost = new Float32Array(NC), cameFrom = new Int32Array(NC);
+  function route(x0, z0, x1, z1) {
+    const a = cellIdx(x0, z0), b = cellIdx(x1, z1);
+    if (a === b || Math.abs(x1 - x0) + Math.abs(z1 - z0) < 3) return [[x1, z1]];
+    gCost.fill(Infinity); gCost[a] = 0; cameFrom[a] = -1;
+    const heap = [[0, a]], bx = b % GW, by = Math.floor(b / GW);
+    const push = n => { heap.push(n); let i = heap.length - 1; while (i > 0) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } }
+      return top;
+    };
+    while (heap.length) {
+      const [, cur] = pop(); if (cur === b) break;
+      const cx = cur % GW, cy = Math.floor(cur / GW);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
+        const n = ny * GW + nx, g = gCost[cur] + (n === b ? 1 : moveCost(n)) * (dx && dy ? 1.414 : 1);
+        if (g < gCost[n]) { gCost[n] = g; cameFrom[n] = cur; push([g + 0.45 * Math.max(Math.abs(nx - bx), Math.abs(ny - by)), n]); }
+      }
+    }
+    const out = [[x1, z1]];
+    for (let c = cameFrom[b]; c >= 0 && c !== a; c = cameFrom[c]) out.unshift([wx(c % GW), wz(Math.floor(c / GW))]);
+    return out;
+  }
   const dirty = new Set(); let allDirty = true;
   const dummy = new THREE.Object3D(), col = new THREE.Color();
   const C_STUB = new THREE.Color(0xb4b070), C_SOIL = new THREE.Color(0x9a6a40), C_WET = new THREE.Color(0x60402a), C_WATER = new THREE.Color(0x5f8794);
@@ -579,6 +657,11 @@
     for (const f of S.fields) for (let k = 0; k < f.w * f.h; k++) fieldAt[cellOf(f, k)] = f;
     drawLines(); allDirty = true;
   }
+  const toolBox = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints([[0, 0], [1, 0], [1, 1], [0, 1]].map(p => new THREE.Vector3(p[0], 0.3, p[1]))),
+    new THREE.LineBasicMaterial({ color: 0x7dff7a }));
+  toolBox.visible = false; toolBox.frustumCulled = false; scene.add(toolBox);
+  const zoneLines = lineOf(0x58b8ff); let zoneKey = '';
   const selBox = new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints([[0, 0], [1, 0], [1, 1], [0, 1]].map(p => new THREE.Vector3(p[0], 0.22, p[1]))),
     new THREE.LineBasicMaterial({ color: 0xffe030 }));
@@ -602,10 +685,10 @@
     return { id, name, pin: 0, xp, energy: 100 };
   }
   const UPG = {
-    store: ['Fertiliser store', 2500, 'A dry, locked store lets you buy fertiliser and lime by the pallet instead of the bag: 15% cheaper.'],
-    nursery: ['Seedling nursery', 3500, 'A shaded nursery with polybags. Raising your own seedlings cuts planting costs by 20%.'],
+    store: ['Fertiliser store', 2500, 'Fertiliser, lime and sprays 15% cheaper, and the crew collects them here instead of walking back to the house.'],
+    nursery: ['Seedling nursery', 3500, 'Planting costs 20% less, and the crew collects seedlings here instead of from the house.'],
     packing: ['Packing shed', 6000, 'Wash, grade and pack before selling. Buyers pay 8% more for local-market crops.'],
-    quarters: ['Workers\' quarters', 9000, 'A rumah kongsi on the farm: room for 12 workers instead of 3.']
+    quarters: ['Workers\' quarters', 9000, 'Room for 12 workers instead of 3. Hired hands sleep here, so put it close to the fields.']
   };
   function freshState(region) {
     const mult = {}; for (const id in C) mult[id] = 1;
@@ -614,7 +697,7 @@
       region, day: 0, hour: 7, money: E.startMoney, loan: 0, speed: 1, autoPause: true, muted: false,
       raining: false, rainStreak: 0, elnino: false, over: false, mult,
       ledger: {}, goals: {}, stage: 0, upg: {}, pick: {}, choose: null, stats: { sales: 0, treeSales: 0, durian: 0, machines: 0, tests: 0, planted: 0, limed: 0, courses: 0, clean: 0 },
-      land: { own: Array.from({ length: NPAR }, (_, p) => START.includes(p)), grass: new Array(NC).fill(1), till: new Array(NC).fill(0) },
+      land: { own: Array.from({ length: NPAR }, (_, p) => START.includes(p)), grass: new Array(NC).fill(1), till: new Array(NC).fill(0), path: new Array(NC).fill(0) }, builds: [],
       fields: [], nextField: 1, crew: [newHand(0, 'You')], nextCrew: 1, tools
     };
   }
@@ -633,6 +716,8 @@
         const base = freshState(s.region);
         for (const id in C) if (!s.mult[id]) s.mult[id] = 1;
         s.tools = Object.assign(base.tools, s.tools); s.stats = Object.assign(base.stats, s.stats);
+        if (!s.land.path) s.land.path = new Array(NC).fill(0);
+        if (!s.builds) s.builds = [];
         for (const f of s.fields) if (f.auto.replant === undefined) Object.assign(f.auto, { fert: true, spray: true, replant: true });
         for (const m of s.crew) if (!m.xp) Object.assign(m, newHand(0, m.name), { id: m.id, pin: m.pin });
         return Object.assign(base, s);
@@ -907,7 +992,7 @@
   function findTask(m, fig) {
     let best = null, bestScore = Infinity;
     for (const f of S.fields) {
-      if (m.pin && m.pin !== f.id) continue;
+      if ((m.pin && m.pin !== f.id) || !inZone(m, f)) continue;
       const j = nextJob(f); if (!j) continue;
       let bk = -1, bd = Infinity;
       for (let k = 0; k < j.prog.length; k++) {
@@ -922,13 +1007,23 @@
     if (best) claims.set(best.f.id + ':' + best.k, m.id);
     return best;
   }
-  function walkTo(fig, x, z, t) {      // returns the time left over after walking
-    const dx = x - fig.position.x, dz = z - fig.position.z, d = Math.hypot(dx, dz);
-    if (d < 0.05) return t;
-    const step = Math.min(d, WALK * t);
-    fig.position.x += dx / d * step; fig.position.z += dz / d * step; fig.rotation.y = Math.atan2(dx, dz);
-    return step < d ? 0 : t - d / WALK;
+  function walkTo(fig, x, z, t) {      // follows a route over the land; returns the time left over on arrival
+    const u = fig.userData, key = Math.round(x * 4) + ':' + Math.round(z * 4);
+    if (u.destKey !== key || !u.route) { u.destKey = key; u.route = route(fig.position.x, fig.position.z, x, z); }
+    while (t > 1e-6 && u.route.length) {
+      const [px, pz] = u.route[0], dx = px - fig.position.x, dz = pz - fig.position.z, d = Math.hypot(dx, dz);
+      if (d < 0.03) { u.route.shift(); continue; }
+      const v = WALK * paceAt(fig.position.x, fig.position.z), step = Math.min(d, v * t);
+      fig.position.x += dx / d * step; fig.position.z += dz / d * step; fig.rotation.y = Math.atan2(dx, dz); t -= step / v;
+    }
+    return u.route.length ? 0 : t;
   }
+  // Materials are fetched before a job: fertiliser, lime and sprays from the store, seedlings from the
+  // nursery — or all the way from the house if you have not built one.
+  const SUPPLY = { fert: 'store', lime: 'store', spray: 'store', plant: 'nursery' };
+  const supplyPoint = type => { const b = builtOf(type); return b ? doorOf(b) : [HOME.x + 1.5, HOME.z + 3.6]; };
+  const homeOf = (m, u) => { const q = m.id && builtOf('quarters'); return q ? doorOf(q) : [u.home.x, u.home.z]; };
+  const inZone = (m, f) => !m.zone || !m.zone.length || m.zone.includes(parcelOf((f.y + (f.h >> 1)) * GW + f.x + (f.w >> 1)));
   function work(m, u, k, t, used) {
     const type = k.j.type, key = m.id + type;
     if (!(key in used)) {
@@ -951,13 +1046,22 @@
     for (const m of S.crew) {
       const fig = figs.get(m.id); if (!fig) continue;
       const u = fig.userData; let t = dh, guard = 0;
-      if (!working) { dropTask(u); u.gear = null; u.anim = walkTo(fig, u.home.x, u.home.z, t) > 0 ? 'idle' : 'walk'; continue; }
+      if (u.held) continue;                                  // dangling from your cursor
+      const hm = homeOf(m, u);
+      if (!working) { dropTask(u); u.gear = null; u.anim = walkTo(fig, hm[0], hm[1], t) > 0 ? 'idle' : 'walk'; continue; }
       u.anim = 'idle';
       while (t > 1e-5 && guard++ < 24) {
         let k = u.task;
-        if (k && (k.f.jobs[0] !== k.j || k.j.prog[k.k] >= 1 || !S.fields.includes(k.f) || (m.pin && m.pin !== k.f.id))) { dropTask(u); k = null; }
+        if (k && (k.f.jobs[0] !== k.j || k.j.prog[k.k] >= 1 || !S.fields.includes(k.f) || (m.pin && m.pin !== k.f.id) || !inZone(m, k.f))) { dropTask(u); k = null; }
         if (!k) k = u.task = findTask(m, fig);
-        if (!k) { u.gear = null; u.anim = walkTo(fig, u.home.x, u.home.z, t) > 0 ? 'idle' : 'walk'; break; }
+        if (!k) { u.gear = null; u.anim = walkTo(fig, hm[0], hm[1], t) > 0 ? 'idle' : 'walk'; break; }
+        const sup = SUPPLY[k.j.type];
+        if (sup && u.loaded !== k.j) {
+          const sp = supplyPoint(sup); t = walkTo(fig, sp[0], sp[1], t);
+          if (t <= 0) { u.anim = 'walk'; u.fetching = true; break; }
+          u.loaded = k.j;
+        }
+        u.fetching = false;
         t = walkTo(fig, wx(k.f.x + k.k % k.f.w), wz(k.f.y + Math.floor(k.k / k.f.w)), t);
         if (t <= 0) { u.anim = 'walk'; break; }
         u.anim = 'work'; u.job = k.j.type;
@@ -1073,7 +1177,7 @@
   function regrow() {          // grass comes back on land nobody is working
     const L = S.land;
     for (let i = 0; i < NC; i++) {
-      if (!L.own[parcelOf(i)] || L.grass[i] >= 1) continue;
+      if (!L.own[parcelOf(i)] || L.grass[i] >= 1 || L.path[i] || blockedAt[i]) continue;
       const f = fieldAt[i];
       if (f && (f.crop || f.jobs.length)) continue;
       L.grass[i] = Math.min(1, L.grass[i] + (f ? 0.008 : 0.012));
@@ -1205,12 +1309,58 @@
   function rectOk(r) {
     for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
       const i = y * GW + x;
-      if (!S.land.own[parcelOf(i)]) return 'land'; if (fieldAt[i]) return 'field';
+      if (!S.land.own[parcelOf(i)]) return 'land'; if (fieldAt[i]) return 'field'; if (blockedAt[i] || S.land.path[i]) return 'built';
     }
     return '';
   }
+  let tool = null, buildOpen = false, zoneMode = null, barSig = '';
+  const canBuild = i => S.land.own[parcelOf(i)] && !fieldAt[i] && !blockedAt[i] && !S.land.path[i];
+  function setTool(t) {
+    tool = t; if (t) { buildOpen = true; zoneMode = null; sel = null; $('panel').classList.add('min'); }
+    document.body.classList.toggle('building', !!t); toolBox.visible = false; refresh();
+  }
+  function footprint(c) {                                    // the squares a building would cover, and whether it fits
+    const d = BDEF[tool]; let ok = c.x + d.w <= GW && c.y + d.h <= GH;
+    for (let y = c.y; ok && y < c.y + d.h; y++) for (let x = c.x; x < c.x + d.w; x++) if (!canBuild(y * GW + x)) ok = false;
+    return { d, ok: ok && S.money >= UPG[tool][1] };
+  }
+  function toolAt(c, first) {
+    if (!inGrid(c)) return;
+    const i = c.y * GW + c.x, L = S.land;
+    if (zoneMode !== null) {
+      const m = S.crew.find(m => m.id === zoneMode); if (!m || !first || !L.own[parcelOf(i)]) return;
+      m.zone = m.zone || []; const pz = parcelOf(i), at = m.zone.indexOf(pz);
+      if (at >= 0) m.zone.splice(at, 1); else m.zone.push(pz);
+      beep([500], 0.04, 0.02); refresh(); return;
+    }
+    if (tool === 'path') {
+      if (canBuild(i) && S.money >= PATH_COST) { spend(PATH_COST, 'Buildings'); L.path[i] = 1; L.grass[i] = 0; dirty.add(i); paintPaths(); beep([420], 0.03, 0.02); }
+    } else if (tool === 'doze') {
+      if (L.path[i]) { L.path[i] = 0; paintPaths(); dirty.add(i); }
+      else if (blockedAt[i] && first) {
+        const b = blockedAt[i], back = UPG[b.type][1] / 2;
+        S.builds = S.builds.filter(x => x !== b); S.upg[b.type] = false; S.money += back; book('exp', 'Buildings', -back);
+        syncBuilds(); allDirty = true; log(`Removed the ${UPG[b.type][0].toLowerCase()} (${rm(back)} back).`);
+      }
+    } else if (tool && first) {
+      const { d, ok } = footprint(c), type = tool;
+      if (!ok) { beep([150], 0.1); toast(S.money < UPG[type][1] ? `<b>Not enough cash</b><small>${UPG[type][0]} costs ${rm(UPG[type][1])}.</small>` : '<b>Does not fit there</b><small>It needs clear land of your own, with no field or path in the way.</small>'); return; }
+      spend(UPG[type][1], 'Buildings'); S.builds.push({ type, x: c.x, y: c.y }); S.upg[type] = true;
+      for (let y = c.y; y < c.y + d.h; y++) for (let x = c.x; x < c.x + d.w; x++) { L.grass[y * GW + x] = 0; L.till[y * GW + x] = 0; }
+      syncBuilds(); allDirty = true; popWorld(c.x + d.w / 2 - GW / 2, 1.5, c.y + d.h / 2 - GH / 2, '−' + rm(UPG[type][1]), 'cost');
+      log(`Built: ${UPG[type][0].toLowerCase()}.`, 'gain'); beep([440, 550, 660]); checkGoals(); setTool(null);
+    }
+  }
+  function hoverTool(c) {
+    if (!tool || tool === 'path' || tool === 'doze' || !inGrid(c)) { toolBox.visible = false; return; }
+    const { d, ok } = footprint(c);
+    toolBox.visible = true; toolBox.position.set(c.x - GW / 2, 0, c.y - GH / 2); toolBox.scale.set(d.w, 1, d.h); toolBox.material.color.set(ok ? 0x7dff7a : 0xff5040);
+  }
   function act(a, arg) {
     if (S.over) return;
+    if (a === 'buildmode') { buildOpen = !buildOpen; if (!buildOpen) setTool(null); else refresh(); return; }
+    if (a === 'place') { setTool(arg === 'done' ? null : arg); if (arg === 'done') { buildOpen = false; refresh(); } return; }
+    if (a === 'zone') { zoneMode = zoneMode === +arg ? null : +arg; tool = null; if (zoneMode !== null) toast('<b>Paint a work area</b><small>Tap blocks of your land to add or remove them, then press Done.</small>'); refresh(); return; }
     if (a !== 'remove') confirmRemove = false;
     if (a === 'decide' && S.choose) { showModal(choiceHTML()); return; }
     if (a === 'markmode') { setMark(true); return; }
@@ -1317,7 +1467,7 @@
   function resetWorld() {
     for (const v of FV.values()) { dropObj(v); scene.remove(v.mark); } FV.clear();
     for (const g of figs.values()) scene.remove(g, g.userData.tractor); figs.clear(); claims.clear();
-    syncCrew(); indexFields();
+    syncCrew(); indexFields(); syncBuilds();
   }
 
   // ───────────────────────── UI ─────────────────────────
@@ -1334,6 +1484,7 @@
     const fig = figs.get(m.id), u = fig && fig.userData;
     if (!(S.hour >= DAY_START && S.hour < DAY_END)) return 'resting';
     if (!u || !u.task) return m.pin ? 'waiting for orders' : 'idle';
+    if (u.fetching) return `fetching ${SUPPLY[u.task.j.type] === 'nursery' ? 'seedlings' : 'supplies'} for ${fname(u.task.f)}`;
     return `${u.task.j.label ? u.task.j.label.toLowerCase() : DOING[u.task.j.type]} · ${fname(u.task.f)}` + (u.gear ? ` (${F.TOOLS[u.gear].name.toLowerCase()})` : '');
   }
   const dueSteps = f => f.crop ? C[f.crop].guide.steps.filter(s => { const l = stepDue(f, s); return l !== null && l >= 0 && !f.jobs.some(j => j.step === s.id); }) : [];
@@ -1520,10 +1671,10 @@
       }
       h += '</div>';
     } else if (farmTab === 'upg') {
-      h += '<p class="sub">Permanent improvements to the farm. Each is built once.</p><div class="grid">';
+      h += '<p class="sub">Buildings stand on your land: choose one, then click where it goes. Workers fetch supplies from them, so put them near your fields and join them up with paths.</p><div class="grid">';
       for (const id in UPG) {
         const [name, cost, note] = UPG[id], short = cost - S.money;
-        h += `<div class="item"><h4>${name}</h4><span>${note}</span><div class="foot"><span class="price">${rm(cost)}</span>${S.upg[id] ? '<span class="tag good">Built</span>' : short > 0 ? `<span class="sub bad">${rm(short)} short</span>` : act1('upg', 'Build', id, 'go')}</div></div>`;
+        h += `<div class="item"><h4>${name}</h4><span>${note}</span><div class="foot"><span class="price">${rm(cost)}</span>${S.upg[id] ? '<span class="tag good">Built</span>' : short > 0 ? `<span class="sub bad">${rm(short)} short</span>` : `<button class="go" data-act="place" data-arg="${id}">Place on the map</button>`}</div></div>`;
       }
       h += '</div>';
     } else if (farmTab === 'crew') {
@@ -1603,6 +1754,20 @@
     const f = selField(), r = f || (sel && sel.t === 'rect' ? sel : sel && sel.t === 'parcel' ? { x: sel.p % PCOLS * PW, y: Math.floor(sel.p / PCOLS) * PW, w: PW, h: PW } : dragRect);
     selBox.visible = !!r;
     if (r) { selBox.position.set(r.x - GW / 2, 0, r.y - GH / 2); selBox.scale.set(r.w, 1, r.h); }
+    // build bar
+    const bs = [buildOpen, tool, Math.floor(S.money / 100), S.builds.length].join('|');
+    if (bs !== barSig) {
+      barSig = bs; $('buildbar').hidden = !buildOpen; $('buildBtn').classList.toggle('on', buildOpen);
+      const tb = (id, label, sub) => `<button data-act="place" data-arg="${id}"${tool === id ? ' class="on"' : ''}>${label}<small>${sub}</small></button>`;
+      $('buildbar').innerHTML = tb('path', 'Path', rm(PATH_COST) + ' a square') + Object.keys(UPG).map(id => builtOf(id) ? `<button disabled>${UPG[id][0]}<small>built</small></button>` : tb(id, UPG[id][0], rm(UPG[id][1]))).join('') + tb('doze', 'Remove', 'paths, buildings') + '<button class="go" data-act="place" data-arg="done">Done</button>';
+    }
+    // the selected worker's work area, outlined in blue
+    const zm = sel && sel.t === 'crew' ? S.crew.find(m => m.id === sel.id) : null, zk = zm ? zm.id + ':' + (zm.zone || []).join() : '';
+    if (zk !== zoneKey) {
+      zoneKey = zk; const pts = [];
+      if (zm) for (const pz of zm.zone || []) rectSegs(pts, pz % PCOLS * PW, Math.floor(pz / PCOLS) * PW, PW, PW, 0.2);
+      setSegs(zoneLines, pts);
+    }
     let sig, stats, actions;
     if (f) {
       stats = fieldStats(f);
@@ -1614,10 +1779,11 @@
         Object.keys(SKILLS).map(sk => row(SKILLS[sk], `${LVNAME[lvl(m.xp[sk])]} <span class="sub">+${15 * (lvl(m.xp[sk]) - 1)}%</span>`)).join('') +
         '<div class="note">Drag this person onto a field to keep them working there. Drop them on open ground to let them work anywhere.</div>';
       sig = 'c|' + m.id + '|' + m.pin + '|' + S.crew.length;
-      actions = () => (m.pin ? btn('free', 'Let them work anywhere', m.id, 'chip') : '') + (m.id ? btn('fire', 'Let go', m.id, 'chip risk', 'End this worker\'s employment.') : '');
+      sig += '|' + zoneMode + '|' + (m.zone || []).length;
+      actions = () => btn('zone', zoneMode === m.id ? 'Done painting the work area' : (m.zone && m.zone.length ? `Change work area (${m.zone.length} blocks)` : 'Set a work area'), m.id, zoneMode === m.id ? 'go' : 'chip', 'Like a patrol area: this person only takes work on fields inside the blocks you paint. Leave it empty to work everywhere.') + (m.pin ? btn('free', 'Let them work anywhere', m.id, 'chip') : '') + (m.id ? btn('fire', 'Let go', m.id, 'chip risk', 'End this worker\'s employment.') : '');
     } else if (sel && sel.t === 'rect') {
       const bad = rectOk(sel);
-      stats = `<h2>New field</h2><div class="sub">${sel.w}×${sel.h} squares · ${ha(sel.w * sel.h)}</div>` + (bad === 'land' ? '<div class="note bad">Part of this is not your land.</div>' : bad === 'field' ? '<div class="note bad">This overlaps an existing field.</div>' : `<div class="note">By hand, one person clears and tills about 3 squares a day — this would take one person roughly ${Math.ceil(sel.w * sel.h * (F.WORK.clear + F.WORK.till) / 11)} days.</div>`);
+      stats = `<h2>New field</h2><div class="sub">${sel.w}×${sel.h} squares · ${ha(sel.w * sel.h)}</div>` + (bad === 'land' ? '<div class="note bad">Part of this is not your land.</div>' : bad === 'field' ? '<div class="note bad">This overlaps an existing field.</div>' : bad === 'built' ? '<div class="note bad">A path or building is in the way.</div>' : `<div class="note">By hand, one person clears and tills about 3 squares a day — this would take one person roughly ${Math.ceil(sel.w * sel.h * (F.WORK.clear + F.WORK.till) / 11)} days.</div>`);
       sig = 'r|' + [sel.x, sel.y, sel.w, sel.h, bad].join('|');
       actions = () => bad ? '' : btn('mark', `Mark out this field <small>${ha(sel.w * sel.h)}</small>`, null, 'go');
     } else if (sel && sel.t === 'parcel') {
@@ -1657,7 +1823,7 @@
   });
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || !started) return;
-    if (e.key === 'Escape') { if (!$('modal').hidden) { if (!S.over) $('modal').hidden = true; } else { sel = null; confirmRemove = false; refresh(); } }
+    if (e.key === 'Escape') { if (!$('modal').hidden) { if (!S.over) $('modal').hidden = true; } else if (tool || buildOpen || zoneMode !== null) { zoneMode = null; buildOpen = false; setTool(null); } else { sel = null; confirmRemove = false; refresh(); } }
     else if (!$('modal').hidden) return;
     else if (e.key === ' ') { e.preventDefault(); if (S.speed) { lastSpeed = S.speed; setSpeed(0); } else setSpeed(lastSpeed); }
     else if (e.key >= '1' && e.key <= '4') setSpeed(+e.key);
@@ -1678,6 +1844,7 @@
       <p>Everyone works from 7 am to 6 pm; nights pass quickly. Free hands take the most urgent job on the farm (harvest first, clearing last). Use <b>Assign</b> on a field to keep someone working there only. <b>Standing orders</b> make the crew water, harvest, treat pests or follow the crop calendar without being asked.</p>
       <p>By hand the work is slow: about an hour to clear one square with a parang and two to till it with a cangkul, and a 0.1 ha field is 16 squares. Buy machines in the <b>farm office</b> to speed up — a brush cutter, a pump, a power tiller and one day a tractor. Each machine serves one person at a time. Land left idle grows over again.</p>
       <p><b>Grow it the real way.</b> Choosing a crop opens its grower's guide: the soil pH it wants, bed and spacing, what fertiliser to give and when, the pests to look for and how to tell it is ripe — with every amount worked out for the size of your field. Malaysian soils are acid, so <b>test the soil</b> and spread <b>lime</b> two weeks before planting if the pH is too low. After planting, each step in the crop calendar falls due on its real day; skip one and the crop's <b>care</b> score, and so its yield, drops. Open the <b>field notebook</b> on any planted field to read the guide again.</p>
+      <p><b>Build your farm.</b> Press <b>Build</b> to lay paths and place buildings on your own land. Workers take the quickest route, walking more than twice as fast on a path and slowly through tall grass. Before feeding, liming, spraying or planting they fetch materials — from the store or nursery if you have built one, otherwise all the way from the house — so where you put things changes how much gets done in a day. <b>Pick a worker up</b> by dragging them and drop them where you want them; click one to paint a <b>work area</b> they stay inside.</p>
       <p><b>Decisions that last.</b> Each finished stage of the journey ends in a permanent choice — how you sell, how you treat the soil, people or machines, what the farm specialises in — and each has a cost as well as a gain. Smaller choices add up too: grow the same short crop twice running on a field and it loses 10% and draws more pests, so <b>rotate</b>; skip liming and the yield stays low; overwork people on heavy hand jobs and they slow down.</p>
       <p>Floating markers: <b>yellow</b> ready to harvest, <b>red</b> pest or disease, <b>blue</b> short of water. The <b>To do</b> list gathers everything that needs you. Crops left thirsty or infested lose health, and health is yield. Every month you pay living costs, wages and loan interest.</p>
       <h3>Crop almanac (per 0.1 ha = 16 squares)</h3>
@@ -1715,6 +1882,8 @@
   $('autoPause').onchange = e => { S.autoPause = e.target.checked; };
   $('office').onclick = () => { sel = null; confirmRemove = false; refresh(); };
   $('shop').onclick = () => openFarm();
+  $('buildBtn').onclick = () => act('buildmode');
+  $('buildbar').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.act) act(b.dataset.act, b.dataset.arg); };
   $('questBody').onclick = e => { const b = e.target.closest('button'); if (b) act(b.dataset.act); };
   $('mktToggle').onclick = () => { allPrices = !allPrices; refresh(); };
   $('helpBtn').onclick = () => showModal(helpHTML());
@@ -1752,6 +1921,12 @@
         drag = null; dragRect = null; return;
       }
     }
+    if (started && (tool || zoneMode !== null) && (touch || e.button === 0)) {
+      drag = { x: e.clientX, y: e.clientY, moved: false, tool: true, touch };
+      toolAt(cellAt(e), true);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+      return;
+    }
     if (started && !markMode && (touch || e.button === 0)) {          // did the press land on one of the crew?
       for (const [id, fg] of figs) {
         tmp.set(fg.position.x, 1, fg.position.z).project(cam);
@@ -1776,7 +1951,8 @@
         pinch.mx = mx; pinch.my = my; return;
       }
     }
-    if (!drag) return;
+    if (!drag) { if (tool) hoverTool(cellAt(e)); return; }
+    if (drag.tool) { if (tool === 'path' || tool === 'doze') toolAt(cellAt(e), false); else hoverTool(cellAt(e)); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < (drag.touch ? 9 : 5)) return;
     drag.moved = true;
@@ -1784,6 +1960,8 @@
       const m = S.crew.find(m => m.id === drag.worker), c = cellAt(e), f = inGrid(c) ? fieldAt[c.y * GW + c.x] : null, gh = $('ghost');
       gh.hidden = false; gh.style.left = e.clientX + 14 + 'px'; gh.style.top = e.clientY + 10 + 'px';
       gh.textContent = m ? (f ? `${m.name} → ${fname(f)}` : `${m.name} → works anywhere`) : '';
+      const fg = figs.get(drag.worker);                     // lifted off the ground and carried, like staff in a park sim
+      if (fg && c) { fg.userData.held = true; fg.position.x = clamp(tmp2.x, -GW / 2 - 6, GW / 2 + 6); fg.position.z = clamp(tmp2.z, -GH / 2 - 8, GH / 2 + 4); }
       return;
     }
     if (drag.orbit) { drag.x = e.clientX; drag.y = e.clientY; const u = 2 * view.size / innerHeight; pan(-dx * u, -dy * u); return; }
@@ -1799,8 +1977,10 @@
     const d = drag; drag = null;
     $('ghost').hidden = true;
     if (!d || !started || e.type === 'pointercancel') { dragRect = null; return; }
+    if (d.tool) return;
     if (d.worker !== undefined) {
       const m = S.crew.find(m => m.id === d.worker); if (!m) return;
+      const fg = figs.get(d.worker); if (fg) { const u = fg.userData; u.held = false; u.route = null; u.destKey = ''; u.loaded = null; dropTask(u); fg.rotation.z = 0; }
       if (d.moved) {
         const c = cellAt(e), f = inGrid(c) ? fieldAt[c.y * GW + c.x] : null;
         m.pin = f ? f.id : 0; beep([440, 550], 0.05, 0.03);
@@ -1865,7 +2045,8 @@
           u.legL.rotation.x = u.legR.rotation.x = 0; u.armR.rotation.x = -1 + s * 0.5; u.armL.rotation.x = -0.6 + s * 0.3; u.tool.rotation.x = 0.45 + s * 0.5;
         } else u.legL.rotation.x = u.legR.rotation.x = u.armL.rotation.x = u.armR.rotation.x = 0;
       }
-      g.position.y = riding ? 0.6 : 0;
+      g.position.y = u.held ? 1.4 + Math.sin(t * 7) * 0.08 : riding ? 0.6 : 0;
+      if (u.held) { g.rotation.z = Math.sin(t * 8) * 0.3; u.legL.rotation.x = Math.sin(t * 13) * 0.7; u.legR.rotation.x = -Math.sin(t * 13) * 0.7; }
       u.tractor.visible = riding;
       if (riding) { u.tractor.position.set(g.position.x, 0, g.position.z); u.tractor.rotation.y = g.rotation.y; }
     }
