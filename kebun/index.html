@@ -78,7 +78,7 @@
   #mktRows { padding: 4px 8px 6px; }
   #mktRows div { display: flex; justify-content: space-between; gap: 8px; }
   #mktRows .up { color: var(--leaf); font-weight: 700; } #mktRows .dn { color: var(--sambal); font-weight: 700; }
-  #panel { right: 10px; width: 300px; max-height: calc(100vh - 70px); overflow-y: auto; padding: 0; scrollbar-width: thin; scrollbar-color: var(--ink-soft) var(--paper-lo); }
+  #panel { right: 10px; width: 300px; max-height: calc(100vh - 160px); overflow-y: auto; padding: 0; scrollbar-width: thin; scrollbar-color: var(--ink-soft) var(--paper-lo); }
   #stats, #actions { padding: 9px 11px; }
   #stats:empty, #actions:empty { display: none; }
   #actions { border-top: 2px solid var(--line); display: flex; flex-direction: column; gap: 5px; }
@@ -100,6 +100,17 @@
   .note { border-left: 3px solid var(--gold); padding: 2px 0 2px 7px; margin: 6px 0 0; font-size: 12px; }
   .note.bad { border-color: var(--sambal); } .note.good { border-color: var(--leaf); }
   .note b { display: block; }
+  #areaTags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #areaTags div { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; color: #fdf7e2; font-size: 15px; text-shadow: 0 1px 0 #000, 0 0 6px #000, 0 0 2px #000; opacity: .7; }
+  #areaTags div.open { opacity: 1; color: var(--sun); }
+  #areaTags small { display: block; font-size: 12px; color: #fdf7e2; }
+  #areaTags div.lot { opacity: .85; font-size: 12px; background: #211a10b0; padding: 2px 7px; border: 1px solid #5c4d30; text-shadow: none; }
+  #areaTags div.lot.can { opacity: 1; border-color: var(--sun); color: var(--sun); }
+  #areaTags div.lot small { font-size: 11px; }
+  #quest .lab.newland { margin-top: 9px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.14); }
+  .standing { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.14); font-size: 12px; }
+  .standing > span:first-child { color: var(--gold); font-weight: 700; }
+  .standing .bar { flex: 1 0 100%; }
   .bad { color: var(--sambal); } .good { color: var(--leaf); }
   .row { display: flex; justify-content: space-between; gap: 10px; }
   .row + .row { border-top: 1px solid var(--line); }
@@ -185,7 +196,9 @@
     .grid { grid-template-columns: 1fr; }
     .meters.three { grid-template-columns: 1fr 1fr; }
     #toast { top: auto; bottom: 48vh; font-size: 14px; width: max-content; }
-    #pops { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
+    #tip { display: none; }
+  }
+  #pops { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
   .pop { position: absolute; transform: translate(-50%, -50%); font-weight: 700; font-size: 15px; white-space: nowrap; color: #fff; text-shadow: 0 2px 0 #14110b, 0 0 6px #14110bcc; animation: rise 1.6s ease-out forwards; }
   .pop.gain { color: #ffe36b; } .pop.big { font-size: 26px; }
   .pop.cost { color: #ffb4a4; font-size: 13px; } .pop.lvl { color: #b9f29a; }
@@ -197,15 +210,25 @@
   @keyframes bump { 30% { scale: 1.22; } 100% { scale: 1; } }
   #ghost { position: fixed; z-index: 16; pointer-events: none; background: var(--hud); color: var(--hud-text); border: 1px solid var(--sun); padding: 3px 8px; font-size: 13px; font-weight: 700; }
   #ghost[hidden] { display: none; }
-  #buildbar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 12; display: flex; gap: 4px; padding: 6px; background: #211a10ee; border: 2px solid #0e0b06; max-width: calc(100vw - 12px); overflow-x: auto; }
+  #buildbar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 12; display: flex; flex-direction: column; gap: 5px; padding: 6px; background: #211a10ee; border: 2px solid #0e0b06; max-width: calc(100vw - 12px); }
   #buildbar[hidden] { display: none; }
+  #buildbar .cats, #buildbar .cards { display: flex; gap: 4px; overflow-x: auto; }
+  #buildbar .cats button, #buildbar .cards button { flex: none; }
+  @media (max-width: 700px) { #buildbar { left: 4px; right: 4px; bottom: 6px; transform: none; max-width: none; } }
+  #buildbar .cats button { min-width: 0; padding: 3px 12px; border-radius: 14px; background: #3a3020; color: #f4ecd4; border-color: #5c4d30; }
+  #buildbar .cats button.on { background: var(--sun); color: var(--ink); }
+  #buildbar .cats .go { margin-left: auto; background: var(--leaf); color: #fdf7e2; }
   #buildbar button { white-space: nowrap; background: var(--paper); min-width: 84px; }
   #buildbar button.on { background: var(--sun); }
+  #buildbar .cards .sell { min-width: 0; display: block; text-align: center; padding: 4px 8px; margin-right: 6px; }
+  #buildbar .empty { color: #f4ecd4; font-size: 13px; padding: 10px 8px; }
+  .ic { width: 44px; height: 44px; image-rendering: pixelated; vertical-align: middle; margin-right: 6px; flex: none; }
+  #buildbar .cards button { display: flex; align-items: center; text-align: left; padding: 4px 10px 4px 5px; }
+  #buildbar .cards .ic { width: 52px; height: 52px; }
+  .item h4 .ic { margin: -6px 6px -4px -2px; }
   #buildBtn.on { background: var(--sun); color: var(--ink); }
   body.building #view { cursor: crosshair; }
-  @media (max-width: 700px) { #buildbar { bottom: 52px; } #buildBtn { order: 4; } }
-  #tip { display: none; }
-  }
+  @media (max-width: 700px) { #buildBtn { order: 4; } }
   #tip { position: fixed; z-index: 30; max-width: 260px; background: var(--hud); color: var(--hud-text); padding: 5px 8px; font-size: 12px; pointer-events: none; border: 1px solid #5c4d30; }
   #tip[hidden] { display: none; }
 </style>
@@ -246,7 +269,7 @@
 </div>
 <div id="modal" class="overlay" hidden><div class="sheet card" id="modalCard"></div></div>
 
-<script src="data.js"></script>
-<script src="game.js"></script>
+<script src="data.js?v=30"></script>
+<script src="game.js?v=31"></script>
 </body>
 </html>

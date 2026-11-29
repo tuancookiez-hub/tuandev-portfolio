@@ -9,15 +9,15 @@ window.FARM = {
   PLOT_HA: 0.1,
   COST: { till: 25, fertilise: 80, spray: 60, irrigation: 1000 },
   ECON: {
-    startMoney: 8000, startPlots: 6,
-    living: 1200,           // household living costs per month
+    startMoney: 10000, startPlots: 6,
+    living: 900,           // household living costs per month
     wage: 1700, wage2027: 2000,   // minimum wage per month; rises to RM2,000 from June 2027
     workerPlots: 12,        // plots one worker can look after
     loanStep: 10000, loanLimit: 60000, loanRate: 0.03   // Agrobank agro-food financing, per year
   },
   // Hours of work for one person to do one square of land (1/16 of a plot, about 62 m²) with hand
   // tools: parang, cangkul, watering can, knapsack sprayer. Rough field rates, not verified.
-  WORK: { clear: 1, till: 2, plant: 0.6, water: 0.25, fert: 0.15, spray: 0.2, harvest: 0.6, remove: 0.5 },
+  WORK: { clear: 1, till: 2, plant: 0.8, water: 0.25, fert: 0.15, spray: 0.2, harvest: 1.0, remove: 0.5 },
   // Machines. x = how many times faster than by hand. One machine serves one person at a time.
   // Prices are typical Malaysian retail / used-market figures, not verified.
   TOOLS: {
@@ -388,5 +388,86 @@ window.FARM = {
       ]
     }
   };
+  // Livestock use the crop machinery: "planting" is fencing, sowing grass and stocking; the calendar is
+  // feeding and health work; a harvest is animals sold by liveweight. All figures are for 0.1 ha and are
+  // typical smallholder values. A web check (Nov 2026) found prices, Newcastle vaccination timing, and the peat, BRIS, tin-tailings
+  // and 25-degree slope advice consistent with FAO, FFTC, MARDI-linked and WOAH material; stocking rates and feed amounts stay unsourced.
+  Object.assign(F.CROPS, {
+    chicken: {
+      name: 'Ayam Kampung', en: 'free-range village chicken', model: 'flush', animal: true,
+      cost: 450, days: 110, harvests: 1, yield: 160, unit: 'kg liveweight', price: 14,
+      water: 5, window: 14, fertEvery: 30, pestRate: 1 / 60, market: 'local',
+      note: 'About 100 chicks on 0.1 ha of fenced run, sold live at 1.5 to 1.8 kg after about four months. Feed is most of the cost, so the margin on each batch is thin.'
+    },
+    goat: {
+      name: 'Kambing Pedaging', en: 'meat goats', model: 'continuous', animal: true,
+      cost: 4500, days: 300, annual: 130, round: 60, ramp: 1, life: 6, unit: 'kg liveweight', price: 28,
+      water: 5, fertEvery: 30, pestRate: 1 / 220, market: 'local',
+      note: 'Three breeding does on 0.1 ha with a raised shed and cut grass. Each doe rears one or two kids a year, sold at about 30 kg. Nothing to sell for the first ten months.'
+    },
+    cattle: {
+      name: 'Lembu Pedaging', en: 'beef cattle', model: 'flush', animal: true,
+      cost: 750, days: 365, harvests: 1, yield: 90, unit: 'kg liveweight', price: 15,
+      water: 5, window: 30, fertEvery: 30, pestRate: 1 / 300, market: 'local',
+      note: 'Good pasture carries only about three head a hectare, so 0.1 ha fattens a third of an animal. Cattle are slow, safe money on a lot of land, and they pay poorly on a little.'
+    }
+  });
+  Object.assign(G, {
+    chicken: {
+      src: 'weak', ph: [4.5, 7.5], perHa: 1000, unit: 'birds',
+      soil: 'Fence the run against dogs, monitor lizards and musang, and keep it well drained: wet ground breeds disease. Build a simple roofed house for the night, with dry litter of wood shavings or rice hulls.',
+      plant: 'Buy day-old chicks from a registered hatchery. For the first three weeks keep them in a brooder ring under a heat lamp, about 32 °C to begin with, easing off each week.',
+      water: 'Clean water at all times, changed daily. More chicks are lost to dirty drinkers than to anything else.',
+      ripe: 'Ready at 1.5 to 1.8 kg, usually 14 to 17 weeks (about four months).', how: 'Catch them at night when they are calm and sell live to a trader, a restaurant or direct at the pasar tani.',
+      steps: [
+        { id: 's1', name: 'Starter feed', at: 1, win: 4, cost: 2600, work: 0.2, per: 'about 1 kg a bird over three weeks, 20-22% protein crumble', miss: 0.25, why: 'Chicks that go hungry in the first weeks never catch up.' },
+        { id: 'nd1', name: 'Newcastle disease vaccine, first dose', at: 7, win: 3, cost: 150, work: 0.2, per: 'eye drop, at 7 days', miss: 0.25, why: 'Newcastle disease (sampar ayam) can kill a whole flock in days. There is no cure, only the vaccine.' },
+        { id: 'nd2', name: 'Newcastle disease vaccine, booster', at: 21, win: 4, cost: 150, work: 0.2, per: 'in the drinking water, at 3 weeks', miss: 0.2, why: 'One dose does not last. The booster carries the birds through to sale.' },
+        { id: 's2', name: 'Grower feed', at: 22, win: 6, cost: 5750, work: 0.2, per: 'about 2.5 kg a bird, plus what they forage', miss: 0.25, why: 'Free-range birds find some of their own food, but most of the growth still comes from the bag.' },
+        { id: 's3', name: 'Finisher feed', at: 64, win: 8, cost: 4400, work: 0.2, per: 'about 2 kg a bird', miss: 0.2, why: 'The last weeks put on the weight buyers pay for.' }
+      ],
+      pests: [
+        { name: 'Newcastle disease (sampar ayam)', sign: 'Twisted necks, green droppings, gasping, sudden deaths.', fix: 'No treatment. Vaccinate on schedule, bury dead birds, keep visitors out and tell the veterinary office.' },
+        { name: 'Coccidiosis (berak darah)', sign: 'Hunched chicks with ruffled feathers and bloody droppings.', fix: 'Keep the litter dry, do not crowd the house, treat through the drinking water.' },
+        { name: 'Fowl pox (cacar ayam)', sign: 'Dry scabs on the comb, wattles and around the eyes.', fix: 'Control mosquitoes; vaccinate the next batch.' }
+      ]
+    },
+    goat: {
+      src: 'weak', ph: [4.5, 7.5], perHa: 30, unit: 'does',
+      soil: 'Goats in the wet tropics are kept in a raised shed with a slatted floor, a metre or more off the ground, so droppings fall through and the animals stay dry. Plant Napier grass on the rest of the land to cut and carry to them.',
+      plant: 'Start with healthy does and one buck from a known farm: Boer crosses for meat, or the hardy local Katjang. Quarantine new animals for two weeks before they join the herd.',
+      water: 'Clean water and a mineral lick in the shed at all times.',
+      ripe: 'Kids are sold at 8 to 10 months, around 30 kg.', how: 'Sell by liveweight to a trader or direct to families. Demand and prices peak before Hari Raya Aidiladha, for korban and aqiqah.',
+      steps: [
+        { id: 'conc', name: 'Concentrate feed', at: 7, every: 30, win: 10, cost: 360, work: 0.2, per: 'about 250 g a head a day of goat pellets or palm kernel cake', miss: 0.06, why: 'Grass alone will not rear two kids a year. A little concentrate keeps the does in condition.' },
+        { id: 'worm', name: 'Check eyelids and deworm', at: 30, every: 90, win: 14, cost: 150, work: 0.3, per: 'treat the pale-eyed animals, dosed by weight', miss: 0.12, why: 'Stomach worms are the biggest killer of goats in a wet climate. Pale inner eyelids mean anaemia.' },
+        { id: 'cut', name: 'Cut and carry Napier grass', at: 14, every: 45, win: 14, work: 0.5, per: 'cut at 6-8 weeks of regrowth, about 3 kg of fresh grass a head a day', miss: 0.06, why: 'Cut grass is cleaner than grazed grass: it has no worm larvae on it.' },
+        { id: 'hoof', name: 'Trim hooves', at: 60, every: 120, win: 30, work: 0.3, miss: 0.04, why: 'Overgrown hooves trap mud and start foot rot.' }
+      ],
+      pests: [
+        { name: 'Barber\'s pole worm (cacing perut)', sign: 'Pale eyelids, swelling under the jaw, thin animals with rough coats.', fix: 'Deworm by weight and rotate the drug each year. Keep them on a raised slatted floor and feed cut grass.' },
+        { name: 'Foot rot (busuk kuku)', sign: 'Limping, foul smell between the claws.', fix: 'Trim the hoof, footbath in zinc sulphate, keep the floor dry.' },
+        { name: 'Pneumonia', sign: 'Coughing, runny nose and fever, often after days of rain.', fix: 'Keep the shed dry and out of the wind; a vet treats with antibiotics.' }
+      ]
+    },
+    cattle: {
+      src: 'weak', ph: [4.5, 7.5], perHa: 3, unit: 'head',
+      soil: 'Fence the paddock and sow an improved grass such as Brachiaria or signal grass. Split it into three or four smaller paddocks so each can rest and regrow.',
+      plant: 'Buy weaned calves of about 150 kg. Kedah-Kelantan cattle and Brahman crosses stand the heat and ticks. Many Malaysian smallholders graze them under oil palm instead of on open pasture.',
+      water: 'A grown animal drinks 30 to 50 litres a day. Water and shade must be in every paddock.',
+      ripe: 'Ready at about 300 kg, a year on.', how: 'Sell by liveweight to a feedlot, a butcher or for korban before Hari Raya Aidiladha.',
+      steps: [
+        { id: 'pkc', name: 'Mineral lick and palm kernel cake', at: 7, every: 30, win: 14, cost: 160, work: 0.2, per: 'about 2 kg of palm kernel cake a head a day', miss: 0.06, why: 'Tropical grass is low in protein and minerals. Palm kernel cake is the cheap local supplement.' },
+        { id: 'rot', name: 'Move to the next paddock', at: 21, every: 21, win: 10, work: 0.2, per: 'graze one paddock for a week, rest it for three', miss: 0.04, why: 'Rested grass regrows; grass grazed without a break dies out and weeds take over.' },
+        { id: 'fmd', name: 'Foot-and-mouth vaccination', at: 30, every: 180, win: 30, cost: 30, work: 0.2, per: 'where the veterinary office runs a programme (the Peninsula), usually twice a year; ask them first', miss: 0.1, why: 'Foot-and-mouth disease is notifiable and stops all sales from the district. Sabah and Sarawak are free of it and do not vaccinate.' },
+        { id: 'worm', name: 'Deworm and treat for ticks', at: 60, every: 120, win: 30, cost: 60, work: 0.2, miss: 0.05, why: 'Ticks carry blood parasites, and worms take the weight straight back off.' }
+      ],
+      pests: [
+        { name: 'Foot-and-mouth disease (penyakit kuku dan mulut)', sign: 'Drooling, blisters on the mouth and feet, lameness.', fix: 'Report it to the veterinary office at once, do not move animals, and follow them on vaccination.' },
+        { name: 'Tick fever', sign: 'Fever, pale gums, dark urine, ticks on the ears and belly.', fix: 'Dip or spray for ticks; a vet treats the infected animal.' },
+        { name: 'Bloat', sign: 'The left flank swells tight after grazing wet young legumes.', fix: 'Call a vet at once; do not turn hungry cattle straight on to lush wet pasture.' }
+      ]
+    }
+  });
   for (const id in G) { const g = G[id]; g.source = SRC[g.src]; F.CROPS[id].pests = g.pests; delete g.pests; F.CROPS[id].guide = g; }
 })();
