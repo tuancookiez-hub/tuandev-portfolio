@@ -543,7 +543,7 @@
   const AW = 48, AH = 32, ACOLS = 3, GW = AW * ACOLS, GH = AH * 3, NC = GW * GH, PW = 4, PCOLS = GW / PW, NPAR = PCOLS * (GH / PW), CELL_HA = F.PLOT_HA / 16;
   const OX = GW / 2, OZ = 20 + AH, HOME_I = 4;                   // world position of the grid's north-west corner; your area is the middle one
   const isPub = i => { const y = Math.floor(i / GW); return y === AH - 1 || y === AH - 2; };      // the public road: two rows nobody can farm or build on
-  const START = [8, 9, 10, 11].flatMap(r => [16, 17, 18, 19].map(c => r * PCOLS + c));      // four lots, right up to the public road
+  const START = [6, 7, 8, 9, 10, 11].flatMap(r => [14, 15, 16, 17, 18, 19, 20, 21].map(c => r * PCOLS + c));      // 12 lots, 4.8 ha, both sides of the road      // four lots, right up to the public road
   // Land comes in lots of 8×8 squares (0.4 ha), bought one at a time beside land you already hold.
   // Everything else lies under mist. Each lot has its own character, which is yours once you buy it.
   const LW = 8, LCOLS = GW / LW, LROWS = GH / LW, NLOT = LCOLS * LROWS;
@@ -563,7 +563,7 @@
   const lotParcels = l => { const px = (l % LCOLS) * 2, py = Math.floor(l / LCOLS) * 2; return [py * PCOLS + px, py * PCOLS + px + 1, (py + 1) * PCOLS + px, (py + 1) * PCOLS + px + 1]; };
   function traitOfLot(l) {
     const lx = l % LCOLS, ly = Math.floor(l / LCOLS);
-    if ((lx === 8 || lx === 9) && (ly === 4 || ly === 5)) return 'plain';       // the land you start with
+    if (lx >= 7 && lx <= 10 && ly >= 3 && ly <= 5) return 'plain';             // the land you start with
     if (ly === 3 || ly === 4) return 'road';                                   // lots on either side of the public road
     let h = Math.imul(l + 1, 2654435761) ^ Math.imul((S.seed | 0) + 7, 40503); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13;
     return ['plain', 'plain', 'plain', 'fertile', 'spring', 'sweet', 'clean', 'flat', 'deep', 'stony'][(h >>> 0) % 10];
@@ -608,7 +608,7 @@
       how: ['Register with the Department of Veterinary Services before you buy an animal. They vaccinate, advise and must be told about any outbreak.', 'Start with the smallest, quickest animal. A batch of kampung chickens turns over in three months and teaches feeding, vaccination and selling at low risk.', 'Housing and fencing come before animals. In the wet tropics goats live on raised slatted floors and chickens on dry litter.', 'Feed is most of the cost of any animal, and animals need tending every single day. Work out who does it before you stock up.', 'Cattle need space. Three head to the hectare is a normal figure on good pasture, so a small paddock earns very little.'] }
   ];
   for (const a of AREAS) { a.tc = a.tint ? new THREE.Color(a.tint) : null; a.sc = a.dirt ? new THREE.Color(a.dirt) : null; a.i = AREAS.indexOf(a); a.gate = [(a.i % ACOLS) * (AW / PW) + 1, Math.floor(a.i / ACOLS) * (AH / PW) + 1]; }
-  const areaAt = i => AREAS[Math.floor((i % GW) / AW) + Math.floor(Math.floor(i / GW) / AH) * ACOLS];
+  const areaAt = i => { const ax = Math.floor((i % GW) / AW), y = Math.floor(i / GW); return ax === 1 && y >= AH - 8 && y < AH ? AREAS[HOME_I] : AREAS[ax + Math.floor(y / AH) * ACOLS]; };
   const areaOfParcel = p => areaAt(Math.floor(p / PCOLS) * PW * GW + (p % PCOLS) * PW);
   const areaOf = f => areaAt(f.y * GW + f.x);
   const AS = id => S.areas[id] || (S.areas[id] = { open: id === 'home', inc: 0, last: 0, sold: {}, goals: {} });
@@ -753,6 +753,14 @@
   }
   const pic = (key, make) => `<img class="ic" alt="" src="${thumb(key, make)}">`;
   const buildPic = id => pic('b:' + id, () => { const g = buildModel({ type: id, x: 0, y: 0 }); if (g.userData.busy) g.remove(g.userData.busy); return g; });
+  // a little diorama for each region: a patch of its signature crop on a raised square of earth
+  const regionPic = (id, crop) => pic('r:' + id, () => {
+    const g = new THREE.Group(), tree = STEP[crop] || 1, n = tree >= 3 ? 2 : tree === 2 ? 2 : 3, gap = tree >= 2 ? 1.9 : 1.05, half = (n - 1) * gap / 2;
+    mk(g, G.box, 0x5f9a3a, [n * gap + 0.9, 0.35, n * gap + 0.9], [0, -0.17, 0]);
+    mk(g, G.box, crop === 'padi' ? 0x5f8794 : 0x8a5a36, [n * gap + 0.4, 0.06, n * gap + 0.4], [0, 0.03, 0]);
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const q = new THREE.Group(); seed = 11 + a * 7 + b; q.position.set(a * gap - half, 0.06, b * gap - half); q.rotation.y = a + b * 2; q.scale.setScalar(tree >= 3 ? 0.62 : tree === 2 ? 0.8 : 1); BUILD[crop](q); q.traverse(o => { if (o.userData.fruit) o.visible = true; }); g.add(q); }
+    return g;
+  });
   const cropPic = id => pic('c:' + id, () => { const g = new THREE.Group(); seed = 7; BUILD[id](g); return g; });
   const roadPic = () => pic('road', () => { const g = new THREE.Group(); for (let k = 0; k < 3; k++) mk(g, G.box, 0xffffff, [1, 0.08, 1], [k, 0, 0], null, T.path); return g; });
   const dozePic = () => pic('doze', () => { const g = new THREE.Group(); mk(g, G.box, 0xd8261c, [1.6, 0.3, 0.3], [0, 0.4, 0], [0, 0.785, 0]); mk(g, G.box, 0xd8261c, [1.6, 0.3, 0.3], [0, 0.4, 0], [0, -0.785, 0]); return g; });
@@ -863,7 +871,8 @@
   }
   { const pts = [], y = 0.1;
     for (let c = 1; c < ACOLS; c++) pts.push(c * AW - OX, y, -OZ, c * AW - OX, y, GH - OZ);
-    pts.push(-OX, y, AH - OZ, GW - OX, y, AH - OZ);
+    pts.push(-OX, y, AH - OZ, AW - OX, y, AH - OZ, AW - OX, y, AH - 8 - OZ, 2 * AW - OX, y, AH - 8 - OZ, 2 * AW - OX, y, AH - OZ, GW - OX, y, AH - OZ, -OX, y, 2 * AH - OZ, GW - OX, y, 2 * AH - OZ);
+    pts.push(AW - OX, y, AH - 8 - OZ, AW - OX, y, AH - OZ, 2 * AW - OX, y, AH - 8 - OZ, 2 * AW - OX, y, AH - OZ);
     const l = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe8d890, transparent: true, opacity: 0.45 }));
     l.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); l.frustumCulled = false; scene.add(l); }
   const tagBox = document.createElement('div'); tagBox.id = 'areaTags'; canvas.after(tagBox);
@@ -969,7 +978,7 @@
   // ───────────────────────── game state ─────────────────────────
   const SAVE_KEY = 'kebun-save-v6', OLD_KEY = 'kebun-save-v5';
   const COARSE = matchMedia('(pointer: coarse)').matches;          // a touch screen: phone or tablet
-  const HOW_MARK = COARSE ? 'Tap “Mark out a new field”, then drag a finger across your land — the lighter green inside the white line.' : 'Drag with the left mouse button across your land — the lighter green inside the white line.';
+  const HOW_MARK = COARSE ? 'Tap the ＋ Field button at the top, then drag a finger across your land. Or press and hold on your land for a moment, then drag.' : 'Drag with the left mouse button across your land — the lighter green inside the white line.';
   // Every crew member (you included) gets better at what they practise. Skill = hours of practice.
   const SKILLS = { land: 'Clearing', soil: 'Soil work', plant: 'Planting', care: 'Crop care', pick: 'Harvesting' };
   const SKILL_OF = { clear: 'land', remove: 'land', till: 'soil', lime: 'soil', plant: 'plant', water: 'care', fert: 'care', tend: 'care', spray: 'care', harvest: 'pick' };
@@ -1665,7 +1674,7 @@
       reward: 'myGAP certified: a further 10% on local-market prices.' },
     { name: 'Plant for the long term', real: 'Cash crops pay for the trees. Fruit and plantation crops take years to bear, then pay for decades.',
       tasks: [
-        ['Own 3 ha of land', () => ownedCount() >= 30, 'Click the misty land beside yours to buy it, one 0.4 ha lot at a time.'],
+        ['Own 8 ha of land', () => ownedCount() >= 80, 'Click the misty land beside yours to buy it, one 0.4 ha lot at a time.'],
         ['Own a tractor', () => S.tools.tractor > 0, 'Farm office → Machines.'],
         ['Sell a tree-crop harvest', () => S.stats.treeSales > 0, 'Papaya is the quickest tree crop, about nine months to first fruit.']],
       reward: 'You are a commercial grower, known in the district.' },
@@ -1714,7 +1723,7 @@
     ['Keep chickens, goats and cattle at once', () => ['chicken', 'goat', 'cattle'].every(c => S.fields.some(f => f.crop === c))],
     ['Put every research project into use', () => Object.keys(TECH).every(has)],
     ['House a crew of 20', () => S.crew.length >= 20],
-    ['Own 10 hectares', () => ownedCount() >= 100],
+    ['Own 20 hectares', () => ownedCount() >= 200],
     ['Earn RM1,000,000 in all', () => S.stats.earned >= 1e6],
     ['Earn RM10,000,000 in all', () => S.stats.earned >= 1e7]
   ];
@@ -2206,7 +2215,7 @@
   }
   function homeActions() {
     const items = agendaItems();
-    const markBtn = COARSE ? btn('markmode', 'Mark out a new field <small>then drag a finger across your land</small>', null, S.fields.length ? '' : 'go') : '';
+    const markBtn = COARSE ? btn('markmode', 'Mark out a new field <small>or press and hold on your land, then drag</small>', null, S.fields.length ? '' : 'go') : '';
     if (!S.fields.length) return `<div class="note good"><b>Mark out your first field</b>${HOW_MARK} Start small: 4×4 squares is plenty for one person.</div>` + markBtn;
     let h = '<div class="lab">Needs attention</div>';
     h += items.length ? items.map(([f, dot, text]) => btn('go', `<span class="agenda"><em><i class="dot ${dot}"></i> ${fname(f)}</em><span>${text}</span></span>`, f.id)).join('') : '<div class="sub">All fields are in hand.</div>';
@@ -2327,7 +2336,7 @@
     $('date').textContent = `${dateStr()}${S.speed < 3 ? ` · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}` : ''}`;
     $('weather').textContent = `${R().name} · ${S.raining ? 'Rain' : 'Sunny'} · ${F.season(m)}${S.elnino ? ' · El Niño' : ''}`;
     $('worth').textContent = `Net worth ${rm(netWorth())}` + (S.loan ? ` · loan ${rm(S.loan)}` : '');
-    $('sound').textContent = 'Sound: ' + (S.muted ? 'off' : TRACKS[ambNow()][0]);
+    $('sound').textContent = innerWidth <= 700 ? '♪ ' + (S.muted ? 'off' : 'on') : 'Sound: ' + (S.muted ? 'off' : TRACKS[ambNow()][0]);
     const top = $('top').offsetHeight + 10 + 'px';
     const qs = S.stage + '|' + S.choose + '|' + Object.keys(S.goals).length + '|' + S.rank + '|' + Math.floor(S.stats.earned / rankAt(S.rank) * 40) + '|' + AREAS.map(a => +!!AS(a.id).open + Object.keys(AS(a.id).goals).length + (S.learned[a.id] ? 9 : 0)).join('');
     if (qs !== questSig) { questSig = qs; $('questBody').innerHTML = questHTML(); }
@@ -2436,7 +2445,7 @@
     return `<div class="wintop"><h2>How to play</h2><button data-m="close">Close</button></div>
       <p><kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>4</kbd> speed · <kbd>B</kbd> farm office · <kbd>Esc</kbd> back to the to-do list · hover any small button for what it does.</p>
       <p>Your land starts overgrown. <b>Drag with the left mouse button</b> across land inside the white boundary to mark out a field, then click the field and choose a crop. You and your workers walk out and do the work square by square: clear the grass, lime and till the soil, plant, water, feed, treat pests and harvest. <b>Right-drag</b> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moves the view, the wheel zooms.</p>
-      <p><b>On a phone or tablet:</b> drag with one finger to move the view, pinch to zoom, tap a field to select it. To mark a field, tap “Mark out a new field” in the To do panel, then drag across your land. The panels fold away with the small arrow buttons.</p>
+      <p><b>On a phone or tablet:</b> drag with one finger to move the view, pinch to zoom, tap a field to select it. To mark a field, tap ＋ Field at the top and drag across your land, or press and hold on your land for a moment and then drag. The panels fold away with the small arrow buttons.</p>
       <p>Everyone works from 7 am to 6 pm; nights pass quickly. Free hands take the most urgent job on the farm (harvest first, clearing last). Use <b>Assign</b> on a field to keep someone working there only. <b>Standing orders</b> make the crew water, harvest, treat pests or follow the crop calendar without being asked.</p>
       <p>By hand the work is slow: about an hour to clear one square with a parang and three to till it with a cangkul, and a 0.1 ha field is 16 squares. Buy machines in the <b>farm office</b> to speed up — a brush cutter, a pump, a power tiller and one day a tractor. Each machine serves one person at a time. The power tiller and the tractor run on wheels and cannot push through tall grass: they reach a field only over a path or cleared ground from the house. Land left idle grows over again.</p>
       <p><b>Festive seasons.</b> Prices jump around Chinese New Year (early February), through Ramadan to Hari Raya (late February to March) and for korban at Hari Raya Aidiladha (May). Time a harvest or a batch of animals to land inside one. In real life these dates move every year.</p>
@@ -2460,12 +2469,12 @@
   function openMenu() {
     if (started && !S.over) save();
     started = false;
-    $('continue').hidden = !readSave(); $('exportSave').hidden = !readSave(); $('saveNote').textContent = '';
-    $('title').hidden = false;
+    { const sv = readSave(); $('continue').hidden = !sv; $('exportSave').hidden = !sv; $('saveNote').textContent = ''; if (sv) $('continue').innerHTML = `Continue your farm <small>${F.REGIONS[sv.region].name} · ${dateOf(sv.day).getFullYear() - 2025 > 0 ? 'Year ' + (dateOf(sv.day).getFullYear() - 2025) : ''} · ${rm(sv.money)}</small>`; }
+    $('title').hidden = false; document.body.classList.add('titleup');
   }
   function startGame(state, fresh) {
-    S = state; shownMoney = null; started = true; sel = null; confirmRemove = false; logLines = []; actionSig = ''; questSig = '';
-    $('title').hidden = true; $('autoPause').checked = S.autoPause;
+    S = state; shownMoney = null; started = true; sel = null; view.x = 0; view.z = -16; view.size = 15; placeCam(); setMark(false); confirmRemove = false; logLines = []; actionSig = ''; questSig = '';
+    $('title').hidden = true; document.body.classList.remove('titleup'); $('autoPause').checked = S.autoPause;
     resetWorld(); setSpeed(fresh ? 1 : 0); refresh();
     if (fresh) {
       log(`Selamat datang ke ${R().name}! You own ${ha(ownedCount() * 16)} of overgrown land and have ${rm(S.money)}.`);
@@ -2473,9 +2482,11 @@
       save();
     } else log('Farm loaded. The game is paused.');
   }
+  const REGION_CARD = { kedah: ['padi', 'Rice bowl', ['Cheapest land', 'Dry Jan–Mar']], johor: ['pineapple', 'Pineapple & palm', ['Rain all year', 'Peat soil']], pahang: ['durian', 'Durian hills', ['Fruit trees', 'Wet Nov–Jan']] };
   for (const id in F.REGIONS) {
-    const r = F.REGIONS[id], b = document.createElement('button');
-    b.className = 'region'; b.innerHTML = `<b>${r.title}</b><small>${r.blurb} Soil: ${r.soil.name}, around pH ${r.soil.ph}.</small>`;
+    const r = F.REGIONS[id], b = document.createElement('button'), rc = REGION_CARD[id] || ['kangkung', r.name, []];
+    b.className = 'region'; b.title = r.blurb;
+    b.innerHTML = `${regionPic(id, rc[0]).replace('class="ic"', 'class="rpic"')}<b>${r.name}</b><span>${rc[1]}</span><em>${rc[2].map(t => `<i>${t}</i>`).join('')}</em>`;
     b.onclick = () => startGame(freshState(id), true);
     $('regions').appendChild(b);
   }
@@ -2530,6 +2541,7 @@
   const touches = new Map();
   function setMark(on) {
     markMode = on; document.body.classList.toggle('marking', on);
+    const mb = $('markBtn'); mb.classList.toggle('on', on); mb.textContent = on ? 'Cancel' : '＋ Field';
     if (on) { sel = null; $('panel').classList.add('min'); toast('<b>Mark a field</b><small>Drag a finger across your own land — the lighter green inside the white line.</small>'); refresh(); }
   }
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -2561,6 +2573,15 @@
     }
     const moving = touch ? !markMode : e.button !== 0;
     drag = { x: e.clientX, y: e.clientY, moved: false, orbit: moving, touch, a: moving ? null : cellAt(e) };
+    if (touch && moving && started) {                         // press and hold still for a moment: the drag marks a field instead of moving the view
+      const d0 = drag, c0 = cellAt(e);
+      setTimeout(() => {
+        if (drag !== d0 || d0.moved || touches.size !== 1 || !c0 || !inGrid(c0) || !S.land.own[parcelOf(c0.y * GW + c0.x)]) return;
+        d0.orbit = false; d0.a = c0; d0.held = true; setMark(true);
+        try { navigator.vibrate && navigator.vibrate(15); } catch (err) { /* no vibration */ }
+        dragRect = { t: 'rect', x: c0.x, y: c0.y, w: 1, h: 1 }; refresh();
+      }, 380);
+    }
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
   });
   canvas.addEventListener('pointermove', e => {
@@ -2617,7 +2638,7 @@
     }
     if (d.orbit && (d.moved || !d.touch)) return;            // the view was moved; a still touch is a tap
     confirmRemove = false;
-    if (d.moved) { sel = dragRect; dragRect = null; }
+    if (d.moved) { sel = dragRect; dragRect = null; if (markMode && d.touch && sel && !rectOk(sel)) { setMark(false); act('mark'); return; } }      // on a phone a good drag makes the field at once
     else {
       const c = cellAt(e), i = inGrid(c) ? c.y * GW + c.x : -1;
       sel = i < 0 ? null : fieldAt[i] ? { t: 'field', id: fieldAt[i].id } : !S.land.own[parcelOf(i)] ? { t: 'parcel', p: parcelOf(i) } : null;
@@ -2631,6 +2652,7 @@
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('wheel', e => { view.size = clamp(view.size * (e.deltaY > 0 ? 1.12 : 0.89), 6, 64); placeCam(); }, { passive: true });
   $('sheetToggle').onclick = () => $('panel').classList.toggle('min');
+  $('markBtn').onclick = () => { if (!started) return; if (tool || buildOpen) act('place', 'done'); setMark(!markMode); };
   $('questToggle').onclick = () => $('quest').classList.toggle('min');
   if (COARSE) { document.body.classList.add('touch'); if (innerWidth < 700) $('quest').classList.add('min'); }
 
@@ -2646,6 +2668,7 @@
       while (rem > 0 && S.speed > 0 && !S.over) { const dh = Math.min(rem, 0.5); advance(dh); rem -= dh; }
       if (S.day !== day0 || now - uiAt > 400) { uiAt = now; refresh(); }
     }
+    if (!started) { view.x = Math.sin(now / 9000) * 9; view.z = -15 + Math.cos(now / 12000) * 4; view.size = innerWidth < 700 ? 20 : 12; placeCam(); }      // the camera drifts over the farm behind the start screen
     paintLand(); syncFields(now); areaTags(); lotTags();
     fogMat.uniforms.uT.value = now / 1000; fogMat.uniforms.uTint.value.copy(scene.fog.color).lerp(FOG_WHITE, 0.4);
     for (const g of buildObjs) { if (g.userData.warn) { g.userData.warn.visible = !g.userData.road; g.userData.warn.position.y = 2.6 + Math.sin(now / 280) * 0.12; } }

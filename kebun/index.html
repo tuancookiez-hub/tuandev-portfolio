@@ -147,8 +147,39 @@
   table { border-collapse: collapse; width: 100%; font-size: 12px; }
   td, th { text-align: left; padding: 4px 8px 4px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
   th { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-soft); }
-  .region { display: block; width: 100%; margin: 6px 0; padding: 8px 11px; }
-  .region b { font-size: 15px; }
+  #title { background: radial-gradient(ellipse at 50% 40%, #14110b10 0%, #14110b55 70%, #14110b99 100%); }
+  .titlecard { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; background: #f4ecd4f2; border: 3px solid var(--ink); box-shadow: 6px 6px 0 #14110b88; padding: 16px 18px 12px; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+  .brand img { width: 84px; height: 84px; border: 2px solid var(--ink); box-shadow: 3px 3px 0 #14110b55; }
+  .brand h1 { margin: 0; font-size: 46px; line-height: 1; color: var(--leaf); letter-spacing: 2px; }
+  .brand p { margin: 4px 0 0; font-size: 15px; }
+  #continue.big { display: block; width: 100%; font-size: 17px; padding: 10px; margin-bottom: 6px; }
+  #continue.big[hidden] { display: none; }
+  #continue small { display: block; font-size: 12px; font-weight: 400; opacity: .85; }
+  #regions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .region { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 10px 8px 9px; background: var(--paper-hi); transition: transform .12s, box-shadow .12s; }
+  .region:hover { transform: translateY(-3px); box-shadow: 4px 7px 0 #14110b66; background: #fffbe8; }
+  .region .rpic { width: 96px; height: 96px; image-rendering: pixelated; margin: -4px 0 2px; }
+  .region b { font-size: 19px; }
+  .region span { font-size: 13px; color: var(--ink-soft); margin-bottom: 6px; }
+  .region em { font-style: normal; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+  .region em i { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; background: #e4d9b8; }
+  .savebar { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; margin: 12px 0 0; font-size: 12px; }
+  .link { background: none; border: none; box-shadow: none; padding: 0; min-height: 0; font-size: 12px; color: var(--ink-soft); text-decoration: underline; }
+  .link[hidden] { display: none; }
+  body.titleup #top, body.titleup #quest, body.titleup #panel, body.titleup #market, body.titleup #log, body.titleup #buildbar, body.titleup #areaTags, body.titleup #toast { display: none !important; }
+  #markBtn { display: none; }
+  body.touch #markBtn { display: inline-block; }
+  #markBtn.on { background: var(--sambal); color: #fff; }
+  @media (max-width: 560px) {
+    #regions { grid-template-columns: 1fr; gap: 6px; }
+    .region { flex-direction: row; text-align: left; gap: 10px; padding: 6px 10px; }
+    .region .rpic { width: 64px; height: 64px; margin: 0; }
+    .region b { font-size: 17px; min-width: 70px; }
+    .region span { display: none; }
+    .region em { justify-content: flex-start; }
+    .brand img { width: 64px; height: 64px; } .brand h1 { font-size: 36px; }
+  }
   kbd { font: 700 11px var(--body); border: 1px solid var(--ink); padding: 0 4px; background: var(--paper-hi); }
   #toast { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 20; background: var(--leaf); color: #fdf7e2; border: 2px solid #173d20; box-shadow: 4px 4px 0 #14110b88; padding: 8px 14px; font-size: 15px; text-align: center; pointer-events: none; max-width: min(520px, 90vw); }
   #toast[hidden] { display: none; }
@@ -228,7 +259,7 @@
   .item h4 .ic { margin: -6px 6px -4px -2px; }
   #buildBtn.on { background: var(--sun); color: var(--ink); }
   body.building #view { cursor: crosshair; }
-  @media (max-width: 700px) { #buildBtn { order: 4; } }
+  @media (max-width: 700px) { #buildBtn, #markBtn { order: 4; } }
   #tip { position: fixed; z-index: 30; max-width: 260px; background: var(--hud); color: var(--hud-text); padding: 5px 8px; font-size: 12px; pointer-events: none; border: 1px solid #5c4d30; }
   #tip[hidden] { display: none; }
 </style>
@@ -240,6 +271,7 @@
   <span id="speeds"></span>
   <label data-tip="Drop to pause when a crop is ready, a pest appears or a step falls due."><input type="checkbox" id="autoPause"> Pause on events</label>
   <div id="purse"><div id="money"></div><div id="worth"></div></div>
+  <button id="markBtn" class="hudbtn">＋ Field</button>
   <button id="buildBtn" class="hudbtn main" data-tip="Lay paths and place buildings on your land">Build</button>
   <button id="shop" class="hudbtn main" data-tip="Machines, crew, bank and accounts (B)">Farm office</button>
   <button id="office" class="hudbtn" data-tip="What needs doing across the farm (Esc)">To do</button>
@@ -258,19 +290,17 @@
 <div id="ghost" hidden></div>
 
 <div id="title" class="overlay">
-  <div class="sheet card">
-    <h1>KEBUN</h1>
-    <p>Run a smallholding in Malaysia. Real crops, real growing times and real methods — only the clock is faster.</p>
-    <button id="continue" class="go" hidden>Continue saved farm</button>
-    <p class="sub"><button id="exportSave" class="chip" hidden>Save a copy to a file</button> <button id="importSave" class="chip">Load a farm from a file</button> <span id="saveNote" class="bad"></span><input id="importFile" type="file" accept=".json,application/json" hidden></p>
-    <div class="lab">Start a new farm in</div>
+  <div class="titlecard">
+    <div class="brand"><img src="icon/kebun-192.png" alt=""><div><h1>KEBUN</h1><p>Grow a Malaysian farm, from one field to an estate.</p></div></div>
+    <button id="continue" class="go big" hidden>Continue your farm</button>
+    <div class="lab">Pick where to start</div>
     <div id="regions"></div>
-    <p class="sub">You start with 1.6 ha of overgrown land beside the road, a house, hand tools and some savings. Mark out fields, test and lime the soil, and work alongside your crew. Then grow: buy the misty lots around you, lay roads, put up buildings, keep animals and process what you grow.</p>
+    <p class="savebar"><button id="importSave" class="link">Load a farm from a file</button><button id="exportSave" class="link" hidden>Save a copy to a file</button><span id="saveNote" class="bad"></span><input id="importFile" type="file" accept=".json,application/json" hidden></p>
   </div>
 </div>
 <div id="modal" class="overlay" hidden><div class="sheet card" id="modalCard"></div></div>
 
 <script src="data.js?v=30"></script>
-<script src="game.js?v=34"></script>
+<script src="game.js?v=38"></script>
 </body>
 </html>
