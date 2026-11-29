@@ -1000,7 +1000,7 @@
       region, day: 0, hour: 7, money: E.startMoney, loan: 0, speed: 1, autoPause: true, muted: false,
       raining: false, rainStreak: 0, elnino: false, over: false, mult,
       ledger: {}, goals: {}, stage: 0, upg: {}, pick: {}, choose: null, stats: { sales: 0, treeSales: 0, durian: 0, machines: 0, tests: 0, planted: 0, limed: 0, courses: 0, clean: 0, earned: 0 },
-      rank: 0, tech: {}, research: null, stash: [], seed: Math.floor(Math.random() * 1e9), areas: { home: { open: true, inc: 0, last: 0, sold: {}, goals: {} } }, learned: {},
+      rank: 0, tech: {}, research: null, stash: [], tips: {}, seed: Math.floor(Math.random() * 1e9), areas: { home: { open: true, inc: 0, last: 0, sold: {}, goals: {} } }, learned: {},
       land: { own: Array.from({ length: NPAR }, (_, p) => START.includes(p)), grass: new Array(NC).fill(1), till: new Array(NC).fill(0), path: new Array(NC).fill(0) }, builds: [{ type: 'house', x: 64, y: AH, rot: 2 }], gridV: 3,
       fields: [], nextField: 1, crew: [newHand(0, 'You')], nextCrew: 1, tools
     };
@@ -1231,7 +1231,8 @@
   const JOBTOOL = { clear: ['tractor', 'cutter'], till: ['tractor', 'tiller'], water: ['pump'], spray: ['sprayer'] };
   const needsClear = f => f.has.some((_, k) => S.land.grass[cellOf(f, k)] > 0);
   const needsTill = f => f.has.some((_, k) => S.land.till[cellOf(f, k)] < 1);
-  const hcOf = j => (j.hc || F.WORK[j.type]) * (j.type === 'harvest' && pk('market', 'stall') ? 1.25 : 1);                                  // hours per square by hand
+  const HAND = 1.5;      // hand work is slow: one person keeps about five small fields going, so a crew is what lets a farm grow
+  const hcOf = j => (j.hc || F.WORK[j.type]) * HAND * (j.type === 'harvest' && pk('market', 'stall') ? 1.25 : 1);                                  // hours per square by hand
   const jname = j => j.label || (j.crop && C[j.crop].animal ? 'Fence and stock with' : JOBNAME[j.type]) + (j.crop ? ' ' + C[j.crop].name : '');
   const haOf = f => f.w * f.h * CELL_HA * (f.crop ? f.frac || 1 : 1);        // real hectares (planted part once there is a crop)
   const kg = v => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + ' t' : v >= 10 ? Math.round(v) + ' kg' : v >= 1 ? v.toFixed(1) + ' kg' : Math.round(v * 1000) + ' g';
@@ -1618,6 +1619,12 @@
     }
     regrow();
     if (d.getDate() === 1) monthEnd();
+    // one-time pointers, each shown the first time it becomes useful
+    const tip = (id, ok, html) => { if (ok && !S.tips[id]) { S.tips[id] = 1; toast(html); beep([523, 659], 0.07); } };
+    tip('lot', S.stats.sales > 0 && buyLots.some(l => S.rank >= (areaAt((Math.floor(l / LCOLS) * LW) * GW + (l % LCOLS) * LW).need || 0) && S.money >= lotPrice(l) + 3000), '<b>You can afford more land</b><small>Click a lightly misted lot beside your own to see what it offers, then buy it.</small>');
+    tip('build', S.stats.sales >= 2 && S.money >= 4000 && S.builds.length < 2, '<b>Time to build</b><small>Press Build: lay a road from the public road to your fields, then add a store or a stall beside it. R turns a building.</small>');
+    tip('crew', S.crew.length > 1, '<b>Your first worker</b><small>Drag a worker to drop them on a field, or click one to paint the area they look after.</small>');
+    tip('stock', AS('graze').open && !S.fields.some(f => f.crop && C[f.crop].animal), '<b>Grazing land</b><small>Mark a field on it and choose livestock. Start with a batch of kampung chickens.</small>');
     if (S.day % 10 === 0 && !S.over) save();
   }
   function advance(dh) {       // move the clock on by a fraction of an hour
@@ -2124,7 +2131,7 @@
   function cropsHTML(f) {
     const n = f.w * f.h, L = S.land, a = area(f), m0 = dateOf(S.day).getMonth();
     let cl = 0, ti = 0; for (let k = 0; k < n; k++) { const q = cellOf(f, k); cl += 1 - L.grass[q]; ti += Math.min(1, L.till[q]); }
-    const prep = (n - cl) * F.WORK.clear + (n - ti) * F.WORK.till, rain3 = (R().rain[m0] + R().rain[(m0 + 1) % 12] + R().rain[(m0 + 2) % 12]) / 3;
+    const prep = ((n - cl) * F.WORK.clear + (n - ti) * F.WORK.till) * HAND, rain3 = (R().rain[m0] + R().rain[(m0 + 1) % 12] + R().rain[(m0 + 2) % 12]) / 3;
     const cell = (label, val, sub) => `<div><span>${label} <b>${val}</b></span>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
     let h = `<div class="wintop"><h2>Choose ${areaOf(f).animals ? 'livestock' : 'a crop'} for ${fname(f)}</h2><button data-m="close">Close</button></div>
       <div class="lab">This plot</div><div class="meters three">
@@ -2144,7 +2151,8 @@
       const c = C[id], flush = c.model === 'flush', pct = Math.round(fit.score * 100);
       const gross = (flush ? c.yield * c.harvests : c.annual) * price(id) * a * fit.score, months = flush ? (c.days + (c.regrow || 0) * (c.harvests - 1)) / 30.5 : 12;
       const time = c.days >= 365 ? (c.days / 365).toFixed(1) + ' years' : c.days + ' days';
-      let tags = fit.bo > 1 ? `<span class="tag good">Suits this land +${Math.round((fit.bo - 1) * 100)}%</span>` : fit.bo < 1 ? `<span class="tag bad">Poor on this land ${Math.round((fit.bo - 1) * 100)}%</span>` : '';
+      let quick = c.days <= 80 && !c.animal ? '<span class="tag good">Quick cash</span>' : c.days >= 365 ? '<span class="tag plain">Long wait</span>' : '';
+      let tags = quick + (fit.bo > 1 ? `<span class="tag good">Suits this land +${Math.round((fit.bo - 1) * 100)}%</span>` : fit.bo < 1 ? `<span class="tag bad">Poor on this land ${Math.round((fit.bo - 1) * 100)}%</span>` : '');
       tags += !f.tested ? `<span class="tag plain">wants ${phText(c)}</span>` : fit.ph < 1 ? `<span class="tag bad">pH ${f.ph < c.guide.ph[0] ? 'too low' : 'too high'} −${Math.round((1 - fit.ph) * 100)}%</span>` : '<span class="tag good">pH right</span>';
       if (rotates(id) && f.prev) tags += fit.rot < 1 ? `<span class="tag bad">Same as last crop −${Math.round((1 - fit.rot) * 100)}%</span>` : '<span class="tag good">Good rotation</span>';
       if (fit.thirsty) tags += '<span class="tag bad">Dry spell: needs watering</span>';
@@ -2368,7 +2376,7 @@
       actions = () => btn('zone', zoneMode === m.id ? 'Done painting the work area' : (m.zone && m.zone.length ? `Change work area (${m.zone.length} blocks)` : 'Set a work area'), m.id, zoneMode === m.id ? 'go' : 'chip', 'Like a patrol area: this person only takes work on fields inside the blocks you paint. Leave it empty to work everywhere.') + (m.pin ? btn('free', 'Let them work anywhere', m.id, 'chip') : '') + (m.id ? btn('fire', 'Let go', m.id, 'chip risk', 'End this worker\'s employment.') : '');
     } else if (sel && sel.t === 'rect') {
       const bad = rectOk(sel);
-      stats = `<h2>New field</h2><div class="sub">${sel.w}×${sel.h} squares · ${ha(sel.w * sel.h)}</div>` + (bad === 'land' ? '<div class="note bad">Part of this is not your land.</div>' : bad === 'field' ? '<div class="note bad">This overlaps an existing field.</div>' : bad === 'built' ? '<div class="note bad">A path or building is in the way.</div>' : `<div class="note">By hand, one person clears and tills about 3 squares a day — this would take one person roughly ${Math.ceil(sel.w * sel.h * (F.WORK.clear + F.WORK.till) / 11)} days.</div>`);
+      stats = `<h2>New field</h2><div class="sub">${sel.w}×${sel.h} squares · ${ha(sel.w * sel.h)}</div>` + (bad === 'land' ? '<div class="note bad">Part of this is not your land.</div>' : bad === 'field' ? '<div class="note bad">This overlaps an existing field.</div>' : bad === 'built' ? '<div class="note bad">A path or building is in the way.</div>' : `<div class="note">By hand, one person clears and tills about 2 squares a day — this would take one person roughly ${Math.ceil(sel.w * sel.h * (F.WORK.clear + F.WORK.till) * HAND / 11)} days.</div>`);
       sig = 'r|' + [sel.x, sel.y, sel.w, sel.h, bad].join('|');
       actions = () => bad ? '' : btn('mark', `Mark out this field <small>${ha(sel.w * sel.h)}</small>`, null, 'go');
     } else if (sel && sel.t === 'parcel') {
@@ -2430,7 +2438,7 @@
       <p>Your land starts overgrown. <b>Drag with the left mouse button</b> across land inside the white boundary to mark out a field, then click the field and choose a crop. You and your workers walk out and do the work square by square: clear the grass, lime and till the soil, plant, water, feed, treat pests and harvest. <b>Right-drag</b> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moves the view, the wheel zooms.</p>
       <p><b>On a phone or tablet:</b> drag with one finger to move the view, pinch to zoom, tap a field to select it. To mark a field, tap “Mark out a new field” in the To do panel, then drag across your land. The panels fold away with the small arrow buttons.</p>
       <p>Everyone works from 7 am to 6 pm; nights pass quickly. Free hands take the most urgent job on the farm (harvest first, clearing last). Use <b>Assign</b> on a field to keep someone working there only. <b>Standing orders</b> make the crew water, harvest, treat pests or follow the crop calendar without being asked.</p>
-      <p>By hand the work is slow: about an hour to clear one square with a parang and two to till it with a cangkul, and a 0.1 ha field is 16 squares. Buy machines in the <b>farm office</b> to speed up — a brush cutter, a pump, a power tiller and one day a tractor. Each machine serves one person at a time. The power tiller and the tractor run on wheels and cannot push through tall grass: they reach a field only over a path or cleared ground from the house. Land left idle grows over again.</p>
+      <p>By hand the work is slow: about an hour to clear one square with a parang and three to till it with a cangkul, and a 0.1 ha field is 16 squares. Buy machines in the <b>farm office</b> to speed up — a brush cutter, a pump, a power tiller and one day a tractor. Each machine serves one person at a time. The power tiller and the tractor run on wheels and cannot push through tall grass: they reach a field only over a path or cleared ground from the house. Land left idle grows over again.</p>
       <p><b>Festive seasons.</b> Prices jump around Chinese New Year (early February), through Ramadan to Hari Raya (late February to March) and for korban at Hari Raya Aidiladha (May). Time a harvest or a batch of animals to land inside one. In real life these dates move every year.</p>
       <p><b>Research.</b> Farm office → Research holds six improvements real farms adopt, from pest scouting to drip fertigation and a cold room. Each costs money and a few weeks, one at a time, and then lasts for good.</p>
       <p><b>Processing.</b> Build → Processing adds a rice mill, a food kitchen or a poultry shed. Once one stands, harvests of the crops it takes go there instead of to the buyer, are worked through a little each day, and sell for 30 to 70% more as beras, kerepek, sambal, jam, santan or dressed chicken. A yellow marker turns above a building that has produce waiting.</p>
@@ -2452,7 +2460,7 @@
   function openMenu() {
     if (started && !S.over) save();
     started = false;
-    $('continue').hidden = !readSave();
+    $('continue').hidden = !readSave(); $('exportSave').hidden = !readSave(); $('saveNote').textContent = '';
     $('title').hidden = false;
   }
   function startGame(state, fresh) {
@@ -2472,6 +2480,24 @@
     $('regions').appendChild(b);
   }
   $('continue').onclick = () => { const s = readSave(); if (s) startGame(s, false); };
+  // a saved farm lives in this browser only; these let you keep a copy as a file and bring it back
+  $('exportSave').onclick = () => {
+    if (started && !S.over) save();
+    const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY); if (!raw) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); a.download = 'kebun-farm.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $('importSave').onclick = () => $('importFile').click();
+  $('importFile').onchange = e => {
+    const file = e.target.files[0]; if (!file) return;
+    file.text().then(txt => {
+      let ok = false;
+      try { const o = JSON.parse(txt); ok = !!(o && F.REGIONS[o.region] && o.land && Array.isArray(o.fields) && Array.isArray(o.crew)); } catch (err) { ok = false; }
+      if (!ok) { $('saveNote').textContent = 'That file is not a Kebun farm.'; return; }
+      try { localStorage.setItem(SAVE_KEY, txt); } catch (err) { $('saveNote').textContent = 'This browser would not store the farm.'; return; }
+      const st = readSave(); if (st) startGame(st, false); else $('saveNote').textContent = 'That farm could not be loaded.';
+    });
+    e.target.value = '';
+  };
 
   SPEED_LABEL.forEach((l, i) => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => setSpeed(i); $('speeds').appendChild(b); });
   $('actions').onclick = e => { const b = e.target.closest('button'); if (b) act(b.dataset.act, b.dataset.arg); };
@@ -2705,6 +2731,7 @@
     field(x, y, w, h) { sel = { t: 'rect', x, y, w, h }; act('mark'); return selField(); },
     run(hours) { for (let i = 0; i < hours * 2 && !S.over; i++) advance(0.5); refresh(); },
     build(t, x, y, rot) { if (!(moving && moving.type === t)) setTool(t); if (rot !== undefined) toolRot = rot; toolAt({ x, y }, true); return S.builds.length; },
+    bench(n = 30) { const t = performance.now(); for (let i = 0; i < n; i++) { renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.render(postScene, postCam); } renderer.getContext().finish(); return { ms: +((performance.now() - t) / n).toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     crew: () => S.crew.map(m => m.name + ': ' + doingWhat(m))
   };
   requestAnimationFrame(frame);
