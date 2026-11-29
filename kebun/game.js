@@ -978,7 +978,7 @@
   // ───────────────────────── game state ─────────────────────────
   const SAVE_KEY = 'kebun-save-v6', OLD_KEY = 'kebun-save-v5';
   const COARSE = matchMedia('(pointer: coarse)').matches;          // a touch screen: phone or tablet
-  const HOW_MARK = COARSE ? 'Tap the ＋ Field button at the top, then drag a finger across your land. Or press and hold on your land for a moment, then drag.' : 'Drag with the left mouse button across your land — the lighter green inside the white line.';
+  const HOW_MARK = COARSE ? 'Drag one finger across your land — the lighter green inside the white line — then confirm. Two fingers move and zoom the map.' : 'Drag with the left mouse button across your land — the lighter green inside the white line.';
   // Every crew member (you included) gets better at what they practise. Skill = hours of practice.
   const SKILLS = { land: 'Clearing', soil: 'Soil work', plant: 'Planting', care: 'Crop care', pick: 'Harvesting' };
   const SKILL_OF = { clear: 'land', remove: 'land', till: 'soil', lime: 'soil', plant: 'plant', water: 'care', fert: 'care', tend: 'care', spray: 'care', harvest: 'pick' };
@@ -1139,6 +1139,7 @@
     logLines.unshift(`<div class="${cls}">${dateStr()} — ${msg}</div>`);
     logLines.length = Math.min(logLines.length, 6);
     $('log').innerHTML = logLines.join('');
+    $('log').classList.add('fresh'); clearTimeout(log.t); log.t = setTimeout(() => $('log').classList.remove('fresh'), 6000);
   }
   // a number that floats up from a place in the world (or from the cash counter) and fades
   function popAt(sx, sy, text, cls) {
@@ -1152,7 +1153,10 @@
   let toastAt = 0;
   function toast(html) { const t = $('toast'); t.innerHTML = html; t.hidden = false; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); toastAt = performance.now(); }
   function alertEvent(msg) { log(msg, 'warn'); beep([220, 165], 0.09); if (S.autoPause && S.speed >= 2) setSpeed(0); }
-  function setSpeed(n) { if (S.over) n = 0; S.speed = n; [...$('speeds').children].forEach((b, i) => b.classList.toggle('on', i === n)); }
+  function setSpeed(n) {
+    if (S.over) n = 0; S.speed = n; [...$('speeds').children].forEach((b, i) => b.classList.toggle('on', i === n));
+    const b1 = $('speeds').children[1]; if (b1) { b1.textContent = innerWidth <= 700 ? SPEED_LABEL[Math.max(1, n)] : SPEED_LABEL[1]; b1.classList.toggle('on', n > 0 && innerWidth <= 700 || n === 1); }
+  }
   function book(type, key, amt) {
     const y = yearNo(), L = S.ledger[y] || (S.ledger[y] = { inc: {}, exp: {} });
     L[type][key] = (L[type][key] || 0) + amt;
@@ -1863,6 +1867,7 @@
     if (a !== 'remove') confirmRemove = false;
     if (a === 'decide' && S.choose) { showModal(choiceHTML()); return; }
     if (a === 'markmode') { setMark(true); return; }
+    if (a === 'cancelrect') { sel = null; refresh(); return; }
     if (a === 'choose') {
       const [k, v] = String(arg).split(':');
       if (S.choose === k && CHOICES[k].opts[v]) { S.pick[k] = v; S.choose = null; log(`Decided: ${CHOICES[k].opts[v][0]}. ${CHOICES[k].opts[v][2]}`, 'gain'); beep([440, 550, 660]); checkGoals(); refresh(); }
@@ -2215,7 +2220,7 @@
   }
   function homeActions() {
     const items = agendaItems();
-    const markBtn = COARSE ? btn('markmode', 'Mark out a new field <small>or press and hold on your land, then drag</small>', null, S.fields.length ? '' : 'go') : '';
+    const markBtn = '';
     if (!S.fields.length) return `<div class="note good"><b>Mark out your first field</b>${HOW_MARK} Start small: 4×4 squares is plenty for one person.</div>` + markBtn;
     let h = '<div class="lab">Needs attention</div>';
     h += items.length ? items.map(([f, dot, text]) => btn('go', `<span class="agenda"><em><i class="dot ${dot}"></i> ${fname(f)}</em><span>${text}</span></span>`, f.id)).join('') : '<div class="sub">All fields are in hand.</div>';
@@ -2341,8 +2346,9 @@
     const qs = S.stage + '|' + S.choose + '|' + Object.keys(S.goals).length + '|' + S.rank + '|' + Math.floor(S.stats.earned / rankAt(S.rank) * 40) + '|' + AREAS.map(a => +!!AS(a.id).open + Object.keys(AS(a.id).goals).length + (S.learned[a.id] ? 9 : 0)).join('');
     if (qs !== questSig) { questSig = qs; $('questBody').innerHTML = questHTML(); }
     $('quest').style.top = top; $('panel').style.top = top;
+    { const dh = innerWidth <= 700 ? $('dock').offsetHeight : 0; $('panel').style.bottom = innerWidth <= 700 ? dh + 'px' : ''; $('buildbar').style.bottom = innerWidth <= 700 ? dh + 4 + 'px' : ''; $('panel').style.maxHeight = innerWidth <= 700 ? `calc(${innerHeight - dh}px - ${top} - 10px)` : ''; }
     $('market').style.top = $('quest').offsetTop + $('quest').offsetHeight + 8 + 'px';
-    $('log').style.top = innerWidth <= 700 ? $('quest').offsetTop + $('quest').offsetHeight + 5 + 'px' : '';
+    $('log').style.top = ''; $('log').style.bottom = innerWidth <= 700 ? innerHeight - $('panel').getBoundingClientRect().top + 6 + 'px' : '';      // on a phone, just above the panel
     const grown = [...new Set(S.fields.map(f => f.crop).filter(Boolean))];
     $('mktToggle').innerHTML = `<span>Prices</span><span class="sub">${allPrices ? 'show mine' : 'show all'}</span>`;
     $('mktRows').innerHTML = (allPrices ? Object.keys(C) : grown).map(id => {
@@ -2387,7 +2393,7 @@
       const bad = rectOk(sel);
       stats = `<h2>New field</h2><div class="sub">${sel.w}×${sel.h} squares · ${ha(sel.w * sel.h)}</div>` + (bad === 'land' ? '<div class="note bad">Part of this is not your land.</div>' : bad === 'field' ? '<div class="note bad">This overlaps an existing field.</div>' : bad === 'built' ? '<div class="note bad">A path or building is in the way.</div>' : `<div class="note">By hand, one person clears and tills about 2 squares a day — this would take one person roughly ${Math.ceil(sel.w * sel.h * (F.WORK.clear + F.WORK.till) * HAND / 11)} days.</div>`);
       sig = 'r|' + [sel.x, sel.y, sel.w, sel.h, bad].join('|');
-      actions = () => bad ? '' : btn('mark', `Mark out this field <small>${ha(sel.w * sel.h)}</small>`, null, 'go');
+      actions = () => (bad ? '' : btn('mark', `Mark out this field <small>${ha(sel.w * sel.h)} · ${sel.w}×${sel.h} squares</small>`, null, 'go')) + btn('cancelrect', bad ? 'Clear' : 'Cancel', null, 'chip');
     } else if (sel && sel.t === 'parcel') {
       const A = areaOfParcel(sel.p), l = lotOfParcel(sel.p), lp = lotPrice(l), tr = TRAITS[traitOfLot(l)], near = lotNext(l), ranked = S.rank >= (A.need || 0);
       stats = `<h2>${tr[0]}</h2><div class="sub">A lot of 0.40 ha · ${A.id === 'home' ? R().soil.name : A.name + ', ' + A.soil.name}</div><div class="note good"><b>What it gives you</b>${tr[1]}</div>` + (A.id !== 'home' && !AS(A.id).open ? areaCard(A).replace(/<h2>.*?<\/h2>/, '<div class="lab">A new kind of land</div>') : '');
@@ -2445,7 +2451,7 @@
     return `<div class="wintop"><h2>How to play</h2><button data-m="close">Close</button></div>
       <p><kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>4</kbd> speed · <kbd>B</kbd> farm office · <kbd>Esc</kbd> back to the to-do list · hover any small button for what it does.</p>
       <p>Your land starts overgrown. <b>Drag with the left mouse button</b> across land inside the white boundary to mark out a field, then click the field and choose a crop. You and your workers walk out and do the work square by square: clear the grass, lime and till the soil, plant, water, feed, treat pests and harvest. <b>Right-drag</b> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> moves the view, the wheel zooms.</p>
-      <p><b>On a phone or tablet:</b> drag with one finger to move the view, pinch to zoom, tap a field to select it. To mark a field, tap ＋ Field at the top and drag across your land, or press and hold on your land for a moment and then drag. The panels fold away with the small arrow buttons.</p>
+      <p><b>On a phone or tablet:</b> One finger marks and selects: drag across your land to outline a field, then press “Mark out this field” to confirm, or tap a field to open it. Two fingers move the map; pinch to zoom. The panels fold away with the small arrow buttons.</p>
       <p>Everyone works from 7 am to 6 pm; nights pass quickly. Free hands take the most urgent job on the farm (harvest first, clearing last). Use <b>Assign</b> on a field to keep someone working there only. <b>Standing orders</b> make the crew water, harvest, treat pests or follow the crop calendar without being asked.</p>
       <p>By hand the work is slow: about an hour to clear one square with a parang and three to till it with a cangkul, and a 0.1 ha field is 16 squares. Buy machines in the <b>farm office</b> to speed up — a brush cutter, a pump, a power tiller and one day a tractor. Each machine serves one person at a time. The power tiller and the tractor run on wheels and cannot push through tall grass: they reach a field only over a path or cleared ground from the house. Land left idle grows over again.</p>
       <p><b>Festive seasons.</b> Prices jump around Chinese New Year (early February), through Ramadan to Hari Raya (late February to March) and for korban at Hari Raya Aidiladha (May). Time a harvest or a batch of animals to land inside one. In real life these dates move every year.</p>
@@ -2479,6 +2485,7 @@
     if (fresh) {
       log(`Selamat datang ke ${R().name}! You own ${ha(ownedCount() * 16)} of overgrown land and have ${rm(S.money)}.`);
       log('Tip: drag out a small field (about 4×4 squares), then plant a fast crop like kangkung.');
+      if (COARSE) toast('<b>One finger</b> marks a field and selects things<small><b>Two fingers</b> move the map · pinch to zoom</small>');
       save();
     } else log('Farm loaded. The game is paused.');
   }
@@ -2510,7 +2517,7 @@
     e.target.value = '';
   };
 
-  SPEED_LABEL.forEach((l, i) => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => setSpeed(i); $('speeds').appendChild(b); });
+  SPEED_LABEL.forEach((l, i) => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => setSpeed(i === 1 && innerWidth <= 700 && S.speed > 0 ? S.speed % 4 + 1 : i); $('speeds').appendChild(b); });
   $('actions').onclick = e => { const b = e.target.closest('button'); if (b) act(b.dataset.act, b.dataset.arg); };
   $('autoPause').onchange = e => { S.autoPause = e.target.checked; };
   $('office').onclick = () => { sel = null; confirmRemove = false; refresh(); };
@@ -2536,7 +2543,7 @@
   }
   const inGrid = c => c && c.x >= 0 && c.x < GW && c.y >= 0 && c.y < GH;
   // Mouse: left-drag marks a field, right-drag moves the view, wheel zooms.
-  // Touch: one finger moves the view, two fingers pinch to zoom, a tap selects; marking a field is a mode you switch on.
+  // Touch: one finger marks a field or selects, two fingers move the view and pinch to zoom.
   let drag = null, dragRect = null, markMode = false, pinch = null;
   const touches = new Map();
   function setMark(on) {
@@ -2552,7 +2559,8 @@
       if (touches.size === 2) {
         const [a, b] = [...touches.values()];
         pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), size: view.size, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
-        drag = null; dragRect = null; return;
+        if (drag && drag.worker !== undefined) { const fg = figs.get(drag.worker); if (fg) fg.userData.held = false; $('ghost').hidden = true; }
+        drag = null; dragRect = null; if (sel && sel.t === 'rect') sel = null; refresh(); return;
       }
     }
     if (started && (tool || zoneMode !== null) && (touch || e.button === 0)) {
@@ -2571,17 +2579,8 @@
         }
       }
     }
-    const moving = touch ? !markMode : e.button !== 0;
+    const moving = touch ? false : e.button !== 0;             // on a touch screen one finger never moves the view: two fingers do
     drag = { x: e.clientX, y: e.clientY, moved: false, orbit: moving, touch, a: moving ? null : cellAt(e) };
-    if (touch && moving && started) {                         // press and hold still for a moment: the drag marks a field instead of moving the view
-      const d0 = drag, c0 = cellAt(e);
-      setTimeout(() => {
-        if (drag !== d0 || d0.moved || touches.size !== 1 || !c0 || !inGrid(c0) || !S.land.own[parcelOf(c0.y * GW + c0.x)]) return;
-        d0.orbit = false; d0.a = c0; d0.held = true; setMark(true);
-        try { navigator.vibrate && navigator.vibrate(15); } catch (err) { /* no vibration */ }
-        dragRect = { t: 'rect', x: c0.x, y: c0.y, w: 1, h: 1 }; refresh();
-      }, 380);
-    }
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
   });
   canvas.addEventListener('pointermove', e => {
@@ -2638,13 +2637,13 @@
     }
     if (d.orbit && (d.moved || !d.touch)) return;            // the view was moved; a still touch is a tap
     confirmRemove = false;
-    if (d.moved) { sel = dragRect; dragRect = null; if (markMode && d.touch && sel && !rectOk(sel)) { setMark(false); act('mark'); return; } }      // on a phone a good drag makes the field at once
+    if (d.moved) { sel = dragRect; dragRect = null; }       // the new field waits for you to confirm it
     else {
       const c = cellAt(e), i = inGrid(c) ? c.y * GW + c.x : -1;
       sel = i < 0 ? null : fieldAt[i] ? { t: 'field', id: fieldAt[i].id } : !S.land.own[parcelOf(i)] ? { t: 'parcel', p: parcelOf(i) } : null;
     }
     if (markMode) setMark(false);
-    if (sel) $('panel').classList.remove('min');
+    if (sel) $('panel').classList.remove('min'); else if (innerWidth <= 700 && !d.moved) $('panel').classList.add('min');
     beep([500], 0.04, 0.02);
     refresh();
   }
@@ -2654,6 +2653,23 @@
   $('sheetToggle').onclick = () => $('panel').classList.toggle('min');
   $('markBtn').onclick = () => { if (!started) return; if (tool || buildOpen) act('place', 'done'); setMark(!markMode); };
   $('questToggle').onclick = () => $('quest').classList.toggle('min');
+  $('questBody').onclick = e => { if (innerWidth <= 700 && $('quest').classList.contains('min') && !e.target.closest('button')) $('quest').classList.remove('min'); };
+  $('stats').onclick = e => { if (innerWidth <= 700 && $('panel').classList.contains('min') && !e.target.closest('button')) $('panel').classList.remove('min'); };
+  let phoneUI = null;
+  function dockLayout() {             // on a narrow screen the big buttons move to a dock under your thumb
+    const ph = innerWidth <= 700;
+    if (ph === phoneUI) return; phoneUI = ph;
+    document.body.classList.toggle('phone', ph);
+    const ids = ['buildBtn', 'shop', 'helpBtn', 'sound', 'menu'];
+    for (const id of ids) (ph ? $('dock') : $('top')).appendChild($(id));
+    $('shop').innerHTML = ph ? '<i>🏠</i>Office' : 'Farm office';
+    $('buildBtn').innerHTML = ph ? '<i>🔨</i>Build' : 'Build';
+    $('helpBtn').innerHTML = ph ? '<i>📖</i>Help' : 'Help';
+    $('menu').innerHTML = ph ? '<i>☰</i>Menu' : 'Menu';
+    if (ph) { $('quest').classList.add('min'); if (!sel) $('panel').classList.add('min'); }
+    if (S) { setSpeed(S.speed); refresh(); }
+  }
+  addEventListener('resize', dockLayout); dockLayout();
   if (COARSE) { document.body.classList.add('touch'); if (innerWidth < 700) $('quest').classList.add('min'); }
 
   // ───────────────────────── main loop ─────────────────────────

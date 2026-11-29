@@ -169,7 +169,6 @@
   .link[hidden] { display: none; }
   body.titleup #top, body.titleup #quest, body.titleup #panel, body.titleup #market, body.titleup #log, body.titleup #buildbar, body.titleup #areaTags, body.titleup #toast { display: none !important; }
   #markBtn { display: none; }
-  body.touch #markBtn { display: inline-block; }
   #markBtn.on { background: var(--sambal); color: #fff; }
   @media (max-width: 560px) {
     #regions { grid-template-columns: 1fr; gap: 6px; }
@@ -229,6 +228,39 @@
     #toast { top: auto; bottom: 48vh; font-size: 14px; width: max-content; }
     #tip { display: none; }
   }
+  #dock { display: none; }
+  @media (max-width: 700px) {
+    /* the top bar: one slim row — date, pause and speed, money */
+    #top { flex-wrap: nowrap; gap: 6px; padding: calc(4px + env(safe-area-inset-top)) 8px 4px; background: var(--hud); z-index: 5; }
+    #date { font-size: 13px; }
+    #speeds button { min-width: 44px; text-align: center; padding: 3px 6px; }
+    #speeds button:nth-child(n+3) { display: none; }
+    #money { font-size: 16px; }
+    /* the dock: big buttons under your thumb */
+    #dock { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--hud); border-top: 2px solid #0e0b06; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); gap: 4px; }
+    #dock button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; padding: 2px; font-size: 12px; font-weight: 700; text-align: center; border-color: #5c4d30; color: var(--hud-text); }
+    #dock button i { font-style: normal; font-size: 20px; line-height: 1; }
+    #dock #buildBtn, #dock #shop { color: var(--sun); border-color: var(--sun); }
+    #dock #buildBtn.on { background: var(--sun); color: var(--ink); }
+    #dock #sound { flex: 0 0 52px; border-color: transparent; color: var(--hud-dim); }
+    /* objectives fold to one line: tap it to open */
+    #quest { z-index: 4; }
+    #quest.min { padding: 5px 8px; }
+    #quest.min #questBody { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+    #quest.min .lab { margin: 0; white-space: nowrap; }
+    #quest.min h4, #quest.min .standing, #quest.min .newland, #quest.min .newland ~ * { display: none; }
+    #quest.min .qnext { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #quest.min .fold { top: 2px; height: 26px; }
+    /* the panel: folded it shows only its title; tap the title to open it */
+    #panel { z-index: 6; box-shadow: 0 -3px 0 #14110b44; }
+    #panel.min { max-height: 50px !important; }
+    #panel.min #stats { cursor: pointer; }
+    #panel.min #stats > :not(:first-child) { display: none; }
+    #log { opacity: 0; transition: opacity .5s; }
+    #log.fresh { opacity: 1; transition: opacity .2s; }
+    #toast { top: 96px; bottom: auto; }
+    #areaTags { z-index: 1; }
+  }
   #pops { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
   .pop { position: absolute; transform: translate(-50%, -50%); font-weight: 700; font-size: 15px; white-space: nowrap; color: #fff; text-shadow: 0 2px 0 #14110b, 0 0 6px #14110bcc; animation: rise 1.6s ease-out forwards; }
   .pop.gain { color: #ffe36b; } .pop.big { font-size: 26px; }
@@ -279,6 +311,7 @@
   <button id="sound" class="hudbtn quiet" data-tip="Click to change the background sound or turn it off"></button>
   <button id="menu" class="hudbtn quiet">Menu</button>
 </div>
+<div id="dock"></div>
 <div id="quest" class="sheet"><button id="questToggle" class="fold" aria-label="Show or hide objectives"></button><div id="questBody"></div></div>
 <div id="market" class="sheet"><button id="mktToggle"></button><div id="mktRows"></div></div>
 <div id="panel" class="sheet"><button id="sheetToggle" class="fold" aria-label="Show or hide this panel"></button><div id="stats"></div><div id="actions"></div></div>
@@ -301,6 +334,6 @@
 <div id="modal" class="overlay" hidden><div class="sheet card" id="modalCard"></div></div>
 
 <script src="data.js?v=30"></script>
-<script src="game.js?v=38"></script>
+<script src="game.js?v=40"></script>
 </body>
 </html>
