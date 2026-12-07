@@ -313,3 +313,9 @@ SOFTWARE.
 Sora (site display font, variable weight 400-800, Latin subset)
 https://github.com/sora-xor/sora-font
 SIL Open Font License 1.1 - full text in OFL-Sora.txt beside this file.
+
+Cactus engine 4.2.2 (wasm build) and Mirage vision model weights (Vision Lab window)
+https://github.com/cactus-compute/cactus
+https://huggingface.co/Cactus-Compute/mirage
+
+Apache License 2.0 - full text above under WinBox.
