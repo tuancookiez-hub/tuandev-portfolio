@@ -17,11 +17,3 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-## Cactus engine and Mirage vision model
-
-The Vision Lab window ships the Cactus WebAssembly runtime (`public/mirage/cactus.js`, `cactus.wasm`, release 4.2.2) and the Mirage 2-bit vision model weights (`mirage.cact`):
-
-- Projects: `cactus-compute/cactus` engine binaries, `Cactus-Compute/mirage` weights
-- Source: https://huggingface.co/Cactus-Compute/cactus, https://huggingface.co/Cactus-Compute/mirage
-- License: Apache License 2.0
