@@ -40,19 +40,28 @@ async function load() {
     const module = await createCactus();
     const response = await fetch("mirage.cact");
     if (!response.ok) throw new Error(`the model download failed (${response.status})`);
-    const total = Number(response.headers.get("content-length")) || 21611043;
+    // Never size the buffer by content-length: hosts that gzip the transfer
+    // report the compressed length, which is smaller than the bytes the browser
+    // hands back after decompression. Chunks are joined once at the end.
+    const total = 21611043;
     let bytes;
     let loaded;
     if (response.body && response.body.getReader) {
       const reader = response.body.getReader();
-      bytes = new Uint8Array(total);
+      const chunks = [];
       loaded = 0;
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        bytes.set(value, loaded);
+        chunks.push(value);
         loaded += value.length;
-        postMessage({ type: "progress", loaded, total });
+        postMessage({ type: "progress", loaded: Math.min(loaded, total), total });
+      }
+      bytes = new Uint8Array(loaded);
+      let at = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, at);
+        at += chunk.length;
       }
     } else {
       // Older Safari: no response streaming, so no progress — one wait instead.
