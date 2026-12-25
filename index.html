@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      /* The opening (src/gallery/intro.ts): on a plain visit the desk starts
+      /* The opening (src/desk/intro.ts): on a plain visit the desk starts
          with only the company name. Skipped for links that open a window, for
          visitors coming back from another page of the site, and for those who
          ask for less motion. If the script never runs, everything shows after
@@ -53,7 +53,7 @@
  {"@type":"MobileApplication","name":"Unbolt: Inside Things","applicationCategory":"GameApplication","operatingSystem":"iOS","url":"https://apps.apple.com/app/id6846990763","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Tuan Developments"}}
 ]}
 </script>
-    <script type="module" crossorigin src="./assets/main-BojJT7DF.js"></script>
+    <script type="module" crossorigin src="./assets/main-QM9T2hxB.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/keyboard-DZl-AdUb.js">
     <link rel="stylesheet" crossorigin href="./assets/main-DaqSO9LF.css">
   </head>
@@ -91,28 +91,5 @@
         <a href="https://x.com/TunaCookie_">X</a>
       </nav>
     </noscript>
-    <script>
-      /* Deploy self-heal: if the served index.html references a newer bundle
-         than the one this page loaded with, hard-reload once (per session). */
-      (function () {
-        var here = location.pathname.replace(/[^/]*$/, "");
-        fetch(location.pathname, { cache: "no-store" })
-          .then(function (r) { return r.text(); })
-          .then(function (html) {
-            var m = html.match(/index-([A-Za-z0-9_-]+)\.js/);
-            if (!m) return;
-            var live = m[1], mine = null;
-            document.querySelectorAll('script[src]').forEach(function (s) {
-              var mm = s.src.match(/index-([A-Za-z0-9_-]+)\.js/);
-              if (mm) mine = mm[1];
-            });
-            if (live && mine && live !== mine && !sessionStorage.getItem("deploy-bumped")) {
-              sessionStorage.setItem("deploy-bumped", "1");
-              location.replace(location.href);
-            }
-          })
-          .catch(function () {});
-      })();
-    </script>
   </body>
 </html>
