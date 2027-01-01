@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="GGUF quantization and GPU tuning illustration">
+  <defs>
+    <linearGradient id="bg-gguf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b133d"/>
+      <stop offset="100%" stop-color="#192678"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg-gguf)"/>
+  <path d="M558 58c3 10 10 17 20 20-10 3-17 10-20 20-3-10-10-17-20-20 10-3 17-10 20-20Z" fill="#fff"/>
+  <path d="M84 316c2 7 7 12 14 14-7 2-12 7-14 14-2-7-7-12-14-14 7-2 12-7 14-14Z" fill="#8fb0ff"/>
+  <!-- Left FP16 heavy block -->
+  <g transform="translate(64 96)">
+    <rect x="8" y="8" width="166" height="196" rx="18" fill="#060a24"/>
+    <rect width="166" height="196" rx="18" fill="#0f184f" stroke="#060a24" stroke-width="5"/>
+    <rect x="18" y="20" width="130" height="28" rx="10" fill="#2738ad" stroke="#060a24" stroke-width="3"/>
+    <rect x="18" y="58" width="130" height="28" rx="10" fill="#2738ad" stroke="#060a24" stroke-width="3"/>
+    <rect x="18" y="96" width="130" height="28" rx="10" fill="#2738ad" stroke="#060a24" stroke-width="3"/>
+    <rect x="18" y="134" width="130" height="28" rx="10" fill="#2738ad" stroke="#060a24" stroke-width="3"/>
+    <text x="83" y="184" text-anchor="middle" fill="#8fb0ff" font-family="ui-monospace, monospace" font-size="13" font-weight="700">FP16 · 48 GB</text>
+  </g>
+  <!-- Arrow -->
+  <g transform="translate(254 172)">
+    <path d="M0 24h56M42 8l18 16-18 16" fill="none" stroke="#d3deff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- Right compact Q4_K_M card + speed gauge -->
+  <g transform="translate(342 86)">
+    <rect x="8" y="10" width="230" height="218" rx="20" fill="#060a24"/>
+    <rect width="230" height="218" rx="20" fill="#17236c" stroke="#060a24" stroke-width="5"/>
+    <rect x="20" y="20" width="190" height="44" rx="14" fill="#d3deff" stroke="#060a24" stroke-width="4"/>
+    <text x="115" y="48" text-anchor="middle" fill="#0c1470" font-family="system-ui, sans-serif" font-size="18" font-weight="800">Q4_K_M · 14 GB</text>
+    <!-- Throughput bars -->
+    <text x="22" y="96" fill="#c5d1ff" font-family="ui-monospace, monospace" font-size="13" font-weight="700">tok/s benchmark</text>
+    <rect x="22" y="110" width="186" height="18" rx="9" fill="#0b1230" stroke="#060a24" stroke-width="3"/>
+    <rect x="22" y="110" width="154" height="18" rx="9" fill="#8fb0ff" stroke="#060a24" stroke-width="3"/>
+    <rect x="22" y="142" width="186" height="18" rx="9" fill="#0b1230" stroke="#060a24" stroke-width="3"/>
+    <rect x="22" y="142" width="170" height="18" rx="9" fill="#2f3fe0" stroke="#060a24" stroke-width="3"/>
+    <rect x="22" y="174" width="112" height="26" rx="13" fill="#2738ad" stroke="#060a24" stroke-width="3"/>
+    <text x="78" y="191" text-anchor="middle" fill="#fff" font-family="system-ui, sans-serif" font-size="12" font-weight="700">IMATRIX TUNED</text>
+  </g>
+</svg>
