@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Local AI setup illustration">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b133d"/>
+      <stop offset="100%" stop-color="#17236c"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <circle cx="525" cy="82" r="54" fill="#d3deff" opacity="0.18"/>
+  <path d="M96 48c3 11 11 19 22 22-11 3-19 11-22 22-3-11-11-19-22-22 11-3 19-11 22-22Z" fill="#fff"/>
+  <path d="M558 148c2 6 6 10 12 12-6 2-10 6-12 12-2-6-6-10-12-12 6-2 10-6 12-12Z" fill="#8fb0ff"/>
+  <!-- Desk surface -->
+  <rect x="0" y="318" width="640" height="82" fill="#101a5c"/>
+  <rect x="0" y="310" width="640" height="14" fill="#2738ad" stroke="#060a24" stroke-width="4"/>
+  <!-- GPU Card -->
+  <g transform="translate(86 146)">
+    <rect x="8" y="10" width="244" height="150" rx="18" fill="#060a24"/>
+    <rect width="244" height="150" rx="18" fill="#2f3fe0" stroke="#060a24" stroke-width="5"/>
+    <rect x="14" y="14" width="216" height="122" rx="12" fill="#0f184f" stroke="#060a24" stroke-width="4"/>
+    <!-- Dual GPU Fans -->
+    <circle cx="78" cy="75" r="38" fill="#17236c" stroke="#8fb0ff" stroke-width="4"/>
+    <circle cx="78" cy="75" r="10" fill="#d3deff" stroke="#060a24" stroke-width="3"/>
+    <path d="M78 41v22M78 87v22M44 75h22M90 75h22" stroke="#8fb0ff" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="168" cy="75" r="38" fill="#17236c" stroke="#8fb0ff" stroke-width="4"/>
+    <circle cx="168" cy="75" r="10" fill="#d3deff" stroke="#060a24" stroke-width="3"/>
+    <path d="M168 41v22M168 87v22M134 75h22M180 75h22" stroke="#8fb0ff" stroke-width="4" stroke-linecap="round"/>
+    <!-- GGUF badge -->
+    <rect x="16" y="-18" width="96" height="32" rx="16" fill="#d3deff" stroke="#060a24" stroke-width="4"/>
+    <text x="64" y="3" text-anchor="middle" fill="#0c1470" font-family="system-ui, sans-serif" font-size="14" font-weight="800">GGUF Q4</text>
+  </g>
+  <!-- Terminal / Agent Window -->
+  <g transform="translate(362 96)">
+    <rect x="8" y="10" width="204" height="196" rx="18" fill="#060a24"/>
+    <rect width="204" height="196" rx="18" fill="#0f184f" stroke="#060a24" stroke-width="5"/>
+    <rect width="204" height="36" rx="14" fill="#2738ad" stroke="#060a24" stroke-width="5"/>
+    <circle cx="24" cy="18" r="5" fill="#d3deff"/>
+    <circle cx="42" cy="18" r="5" fill="#8fb0ff"/>
+    <circle cx="60" cy="18" r="5" fill="#fff"/>
+    <text x="20" y="68" fill="#8fb0ff" font-family="ui-monospace, monospace" font-size="13" font-weight="700">$ local-llm serve</text>
+    <rect x="20" y="84" width="142" height="12" rx="6" fill="#2f3fe0"/>
+    <rect x="20" y="106" width="164" height="12" rx="6" fill="#17236c" stroke="#2b3a9c" stroke-width="2"/>
+    <rect x="20" y="128" width="118" height="12" rx="6" fill="#8fb0ff"/>
+    <rect x="20" y="154" width="136" height="26" rx="13" fill="#d3deff" stroke="#060a24" stroke-width="3"/>
+    <text x="88" y="172" text-anchor="middle" fill="#0c1470" font-family="system-ui, sans-serif" font-size="12" font-weight="800">100% PRIVATE</text>
+  </g>
+</svg>

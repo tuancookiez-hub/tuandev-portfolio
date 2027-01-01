@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Illustrated mascot and sticker pack">
+  <rect width="640" height="400" fill="#0b133d"/>
+  <!-- Sticker Sheet -->
+  <g transform="translate(96 46)">
+    <rect x="10" y="10" width="448" height="308" rx="26" fill="#060a24"/>
+    <rect width="448" height="308" rx="26" fill="#17236c" stroke="#060a24" stroke-width="5"/>
+    <!-- Sticker 1: Hooded friend -->
+    <g transform="translate(36 42)">
+      <circle cx="76" cy="76" r="64" fill="#d3deff" stroke="#060a24" stroke-width="5"/>
+      <path d="M76 26c22 0 40 16 42 40 2 18-6 34-22 40H56c-16-6-24-22-22-40 2-24 20-40 42-40Z" fill="#2f3fe0" stroke="#060a24" stroke-width="4"/>
+      <ellipse cx="76" cy="74" rx="28" ry="26" fill="#0b1230"/>
+      <ellipse cx="66" cy="72" rx="5.5" ry="7.5" fill="#fff"/>
+      <ellipse cx="86" cy="72" rx="5.5" ry="7.5" fill="#fff"/>
+      <path d="M70 86q6 5 12 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <!-- Sticker 2: Sparkle speech bubble -->
+    <g transform="translate(216 46)">
+      <rect x="6" y="6" width="192" height="72" rx="20" fill="#060a24"/>
+      <rect width="192" height="72" rx="20" fill="#fff" stroke="#060a24" stroke-width="4"/>
+      <text x="96" y="44" text-anchor="middle" fill="#0c1470" font-family="system-ui, sans-serif" font-size="22" font-weight="800">SVG + PNG</text>
+    </g>
+    <!-- Sticker 3: Sparkle stars & badge -->
+    <g transform="translate(220 156)">
+      <rect x="6" y="6" width="184" height="106" rx="20" fill="#060a24"/>
+      <rect width="184" height="106" rx="20" fill="#0f184f" stroke="#060a24" stroke-width="4"/>
+      <path d="M54 24c4 14 14 24 28 28-14 4-24 14-28 28-4-14-14-24-28-28 14-4 24-14 28-28Z" fill="#d3deff" stroke="#060a24" stroke-width="3"/>
+      <path d="M126 36c3 10 10 17 20 20-10 3-17 10-20 20-3-10-10-17-20-20 10-3 17-10 20-20Z" fill="#8fb0ff" stroke="#060a24" stroke-width="3"/>
+    </g>
+    <!-- Sticker 4: Pill -->
+    <g transform="translate(46 210)">
+      <rect x="4" y="4" width="136" height="44" rx="22" fill="#060a24"/>
+      <rect width="136" height="44" rx="22" fill="#8fb0ff" stroke="#060a24" stroke-width="4"/>
+      <text x="68" y="28" text-anchor="middle" fill="#060a24" font-family="system-ui, sans-serif" font-size="16" font-weight="800">24 STICKERS</text>
+    </g>
+  </g>
+</svg>
