@@ -2,6 +2,7 @@ const LINKS = [
   { label: "HyAtlas", href: "/" },
   { label: "About", href: "#about" },
   { label: "All Work", href: "#work" },
+  { label: "Shop", href: "/shop/" },
   { label: "Contact", href: "#contact" },
 ] as const;
 

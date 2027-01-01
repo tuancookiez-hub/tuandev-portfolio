@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prerender-home.mjs",
+    "build": "vite build && node scripts/prerender-home.mjs && node scripts/prerender-shop.mjs && node scripts/overlay-live-home.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Template pack">
+  <rect width="640" height="400" fill="#0b1230"/>
+  <rect x="110" y="70" width="420" height="260" rx="22" fill="#17236c" stroke="#060a24" stroke-width="10"/>
+  <rect x="150" y="110" width="160" height="180" rx="12" fill="#2f3fe0"/>
+  <rect x="340" y="110" width="150" height="36" rx="10" fill="#d3deff"/>
+  <rect x="340" y="166" width="150" height="36" rx="10" fill="#8fb0ff"/>
+  <rect x="340" y="222" width="110" height="36" rx="10" fill="#4f60f5"/>
+</svg>
