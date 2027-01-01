@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Game pack">
+  <rect width="640" height="400" fill="#0b1230"/>
+  <rect x="170" y="90" width="300" height="220" rx="40" fill="#17236c" stroke="#060a24" stroke-width="10"/>
+  <circle cx="250" cy="200" r="22" fill="#d3deff"/>
+  <circle cx="390" cy="180" r="16" fill="#8fb0ff"/>
+  <circle cx="420" cy="220" r="16" fill="#4f60f5"/>
+  <rect x="300" y="188" width="50" height="16" rx="6" fill="#d3deff"/>
+  <rect x="317" y="171" width="16" height="50" rx="6" fill="#d3deff"/>
+</svg>

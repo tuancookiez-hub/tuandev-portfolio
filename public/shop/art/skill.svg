@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Agent skill pack">
+  <rect width="640" height="400" fill="#0b1230"/>
+  <rect x="130" y="80" width="380" height="240" rx="24" fill="#17236c" stroke="#060a24" stroke-width="10"/>
+  <path d="M200 200 L280 140 L280 260 Z" fill="#8fb0ff" stroke="#060a24" stroke-width="8"/>
+  <rect x="310" y="150" width="150" height="24" rx="8" fill="#d3deff"/>
+  <rect x="310" y="196" width="120" height="24" rx="8" fill="#4f60f5"/>
+  <rect x="310" y="242" width="140" height="24" rx="8" fill="#8fb0ff"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Local AI setup">
+  <rect width="640" height="400" fill="#0b1230"/>
+  <rect x="70" y="70" width="500" height="260" rx="28" fill="#17236c" stroke="#060a24" stroke-width="10"/>
+  <rect x="120" y="120" width="180" height="160" rx="16" fill="#2f3fe0" stroke="#060a24" stroke-width="8"/>
+  <rect x="340" y="120" width="180" height="70" rx="16" fill="#8fb0ff" stroke="#060a24" stroke-width="8"/>
+  <rect x="340" y="210" width="180" height="70" rx="16" fill="#d3deff" stroke="#060a24" stroke-width="8"/>
+  <circle cx="210" cy="200" r="28" fill="#d3deff"/>
+</svg>

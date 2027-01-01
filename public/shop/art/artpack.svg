@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Art pack">
+  <rect width="640" height="400" fill="#0b1230"/>
+  <rect x="120" y="80" width="180" height="240" rx="18" fill="#2f3fe0" stroke="#060a24" stroke-width="10"/>
+  <rect x="250" y="60" width="180" height="240" rx="18" fill="#8fb0ff" stroke="#060a24" stroke-width="10"/>
+  <rect x="380" y="100" width="150" height="220" rx="18" fill="#d3deff" stroke="#060a24" stroke-width="10"/>
+</svg>
